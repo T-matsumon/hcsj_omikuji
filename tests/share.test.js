@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { settings } from '../config/settings.js';
+import {
+  buildTweetText,
+  buildXIntentUrl,
+  countXWeight,
+  resolveAppUrl,
+} from '../src/logic/share.js';
+
+function makeSampleResult(names, fortuneLabel = '大吉') {
+  return {
+    fortune: { label: fortuneLabel },
+    subFortunes: [
+      { shortLabel: '願い返し', symbol: '◎' },
+      { shortLabel: '同盟', symbol: '〇' },
+      { shortLabel: 'ガチャ', symbol: '◎' },
+      { shortLabel: '育成', symbol: '〇' },
+    ],
+    lineup: names.map((name, i) => ({
+      id: `char_${i}`,
+      name,
+      rarity: 'MR',
+      url: `https://game8.jp/houchishoujo#${i}`,
+      votes: null,
+    })),
+  };
+}
+
+test('countXWeight counts ASCII as 1, full-width and emoji as 2, and any URL as 23', () => {
+  assert.equal(countXWeight('abc123\n'), 7);
+  assert.equal(countXWeight('放置少女'), 8);
+  assert.equal(countXWeight('◎〇△'), 6);
+  assert.equal(countXWeight('🎍'), 2);
+  assert.equal(countXWeight('https://example.com/'), 23);
+
+  const longUrl = 'https://example.com/' + 'a'.repeat(150);
+  assert.equal(countXWeight(longUrl), 23);
+  assert.equal(countXWeight(`#放置占い\n${longUrl}`), 9 + 1 + 23);
+});
+
+test('resolveAppUrl prefers configured URL and falls back when empty', () => {
+  assert.equal(resolveAppUrl('https://my-site.jp/', 'https://fallback.jp/'), 'https://my-site.jp/');
+  assert.equal(resolveAppUrl('', 'https://fallback.jp/'), 'https://fallback.jp/');
+  assert.equal(resolveAppUrl('   ', 'https://fallback.jp/'), 'https://fallback.jp/');
+});
+
+test('buildTweetText includes exact format and all 11 names when within 280 weight', () => {
+  const names = [
+    'マーリン',
+    '呂布',
+    '張角',
+    '妲己',
+    '卑弥呼',
+    '劉備',
+    '関羽',
+    '趙雲',
+    '曹操',
+    '孫策',
+    '大喬',
+  ];
+  const result = makeSampleResult(names, '大吉');
+  const testSettings = { ...settings, appUrl: 'https://example.com/' };
+  const text = buildTweetText(result, testSettings);
+
+  const lines = text.split('\n');
+  assert.equal(lines.length, 5);
+  assert.equal(lines[0], '【2027放置少女おみくじ】大吉！');
+  assert.equal(lines[1], '願い返し◎ 同盟〇 ガチャ◎ 育成〇');
+  assert.equal(lines[2], `開運陣営：${names.join('・')}`);
+  assert.equal(lines[3], '#放置占い');
+  assert.equal(lines[4], 'https://example.com/');
+  assert.ok(countXWeight(text) <= 280);
+
+  const intentUrl = buildXIntentUrl(text);
+  assert.ok(intentUrl.startsWith('https://twitter.com/intent/tweet?text='));
+  assert.equal(decodeURIComponent(intentUrl.slice('https://twitter.com/intent/tweet?text='.length)), text);
+});
+
+test('buildTweetText auto-truncates long 11-name lineup to maximum fit within 280 weight', () => {
+  const longNames = Array.from({ length: 11 }, (_, i) => `とても長い副将名前テスト${i + 1}`);
+  const result = makeSampleResult(longNames, '張角大吉');
+  const testSettings = { ...settings, appUrl: 'https://example.com/' };
+  const text = buildTweetText(result, testSettings);
+
+  const weight = countXWeight(text);
+  assert.ok(weight <= 280, `Expected weight <= 280, got ${weight}`);
+
+  const lines = text.split('\n');
+  assert.equal(lines.at(-2), '#放置占い');
+  assert.equal(lines.at(-1), 'https://example.com/');
+  assert.match(lines[2], /…ほか\d+名 続きはリンクで$/);
+
+  // Verify the chosen count k is strictly maximal (k+1 would exceed 280)
+  const omittedMatch = lines[2].match(/…ほか(\d+)名 続きはリンクで$/);
+  const omitted = Number(omittedMatch[1]);
+  const kept = longNames.length - omitted;
+  assert.ok(kept >= 1 && kept < 11);
+
+  const nextCandidateLine3 = `開運陣営：${longNames.slice(0, kept + 1).join('・')}${
+    kept + 1 === longNames.length ? '' : `…ほか${longNames.length - (kept + 1)}名 続きはリンクで`
+  }`;
+  const nextCandidate = [lines[0], lines[1], nextCandidateLine3, lines[3], lines[4]].join('\n');
+  assert.ok(
+    countXWeight(nextCandidate) > 280,
+    `Expected k+1 (${kept + 1}) to exceed 280, but got ${countXWeight(nextCandidate)}`,
+  );
+});
+
+test('buildTweetText handles a 150-character URL as 23 weight and preserves footer lines', () => {
+  const longUrl = 'https://example.com/path/' + 'x'.repeat(125);
+  const longNames = Array.from({ length: 11 }, (_, i) => `超長名前キャラクターテスト${i + 1}`);
+  const result = makeSampleResult(longNames, '中吉');
+  const testSettings = { ...settings, appUrl: longUrl };
+  const text = buildTweetText(result, testSettings);
+
+  assert.ok(countXWeight(text) <= 280);
+  const lines = text.split('\n');
+  assert.equal(lines.at(-2), '#放置占い');
+  assert.equal(lines.at(-1), longUrl);
+});

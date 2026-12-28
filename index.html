@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#161011" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect x='2' y='2' width='32' height='32' rx='6' fill='%23B51D29' stroke='%23E6C675' stroke-width='2'/%3E%3Ctext x='18' y='24' text-anchor='middle' fill='%23FAF5EA' font-size='18' font-weight='700'%3E吉%3C/text%3E%3C/svg%3E"
+    />
+    <title>2027 放置少女おみくじ | 新年の開運陣営を占う</title>
+    <meta
+      name="description"
+      content="「放置少女」プレイヤー向けの2027年お正月おみくじWebアプリ。総合運・願い返し運・同盟運・ガチャ運・育成運と、2027年の開運陣営11副将を占い、結果をXでシェア・画像保存できます。"
+    />
+    <meta property="og:title" content="2027 放置少女おみくじ" />
+    <meta
+      property="og:description"
+      content="2027年の放置少女運勢と開運陣営（おすすめ副将11人）を占おう！結果はXポスト・画像保存に対応。"
+    />
+    <meta property="og:type" content="website" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./src/styles/main.css" />
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"
+    ></script>
+  </head>
+  <body>
+    <div class="bg-backdrop" aria-hidden="true"></div>
+    <div class="app-shell">
+      <!-- 読み込み中 / エラー表示 -->
+      <section id="status-screen" class="screen screen--center" aria-live="polite" hidden>
+        <div class="status-box">
+          <p id="status-message" class="status-message">データを読み込み中...</p>
+          <button id="reload-btn" type="button" class="btn btn--secondary" hidden>再読み込み</button>
+        </div>
+      </section>
+
+      <main class="main-stage">
+        <!-- トップ画面 -->
+        <section id="top-screen" class="screen screen--top" aria-label="トップ画面">
+          <div class="top-frame">
+            <div class="top-corner top-corner--tl" aria-hidden="true"></div>
+            <div class="top-corner top-corner--tr" aria-hidden="true"></div>
+            <div class="top-corner top-corner--bl" aria-hidden="true"></div>
+            <div class="top-corner top-corner--br" aria-hidden="true"></div>
+
+            <div class="year-seal-wrap" aria-hidden="true">
+              <span class="year-seal">二〇二七</span>
+            </div>
+
+            <h1 id="app-title" class="app-title">2027 放置少女おみくじ</h1>
+            <p id="app-subtitle" class="app-subtitle">今年あなたを導く開運陣営 十一副将を占う</p>
+
+            <div id="top-omikuji-visual" class="omikuji-stage" aria-hidden="true"></div>
+
+            <button id="draw-btn" type="button" class="btn btn--primary btn--draw">
+              <span class="btn-ornament" aria-hidden="true"></span>
+              <span>おみくじを引く</span>
+              <span class="btn-ornament" aria-hidden="true"></span>
+            </button>
+
+            <p class="top-note">結果カードはスクショ・画像保存・Xシェア対応</p>
+          </div>
+        </section>
+
+        <!-- 抽選演出画面 -->
+        <section
+          id="drawing-screen"
+          class="screen screen--drawing"
+          aria-label="おみくじ抽選中"
+          aria-live="polite"
+          hidden
+        >
+          <div class="drawing-inner">
+            <div class="confetti-layer" aria-hidden="true">
+              <span class="flake flake--1"></span>
+              <span class="flake flake--2"></span>
+              <span class="flake flake--3"></span>
+              <span class="flake flake--4"></span>
+              <span class="flake flake--5"></span>
+              <span class="flake flake--6"></span>
+              <span class="flake flake--7"></span>
+              <span class="flake flake--8"></span>
+            </div>
+            <div id="drawing-omikuji-visual" class="omikuji-stage omikuji-stage--animating"></div>
+            <p class="drawing-label">開運を占っています...</p>
+          </div>
+        </section>
+
+        <!-- 結果画面 -->
+        <section id="result-screen" class="screen screen--result" aria-label="おみくじ結果画面" hidden>
+          <!-- 画像化対象の結果カード -->
+          <article id="result-card" class="result-card" aria-live="polite"></article>
+
+          <!-- カード下部のアクションボタン -->
+          <div class="result-actions">
+            <a
+              id="share-x-btn"
+              class="btn btn--x"
+              href="https://twitter.com/intent/tweet"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span id="share-x-icon" class="btn-icon" aria-hidden="true"></span>
+              <span>Xで結果をポスト</span>
+            </a>
+
+            <div class="result-actions-row">
+              <button id="save-image-btn" type="button" class="btn btn--save">
+                <span id="save-image-icon" class="btn-icon" aria-hidden="true"></span>
+                <span id="save-image-label">結果画像を保存</span>
+              </button>
+              <button id="retry-btn" type="button" class="btn btn--retry">
+                <span id="retry-icon" class="btn-icon" aria-hidden="true"></span>
+                <span>もう一度引く</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- 画像保存プレビューモーダル（スマホ長押し保存 / PC確認用） -->
+    <div
+      id="image-modal"
+      class="modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="image-modal-title"
+      hidden
+    >
+      <div class="modal-sheet">
+        <div class="modal-header">
+          <h2 id="image-modal-title" class="modal-title">結果画像の保存</h2>
+          <button id="modal-close-btn" type="button" class="modal-close" aria-label="閉じる">×</button>
+        </div>
+        <p id="modal-guide" class="modal-guide">画像を長押しして「写真に保存」してください。</p>
+        <div class="modal-preview-wrap">
+          <img id="modal-preview-img" class="modal-preview-img" alt="2027 放置少女おみくじ結果画像" />
+        </div>
+        <div class="modal-actions">
+          <button id="modal-share-btn" type="button" class="btn btn--save" hidden>
+            共有・写真に保存
+          </button>
+          <a id="modal-download-btn" class="btn btn--secondary" download="hcsj_omikuji_2027.png" href="#">
+            PNGをダウンロード
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- トースト通知 -->
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+      <span id="toast-message"></span>
+      <button id="toast-action-btn" type="button" class="toast-action" hidden>画像を表示</button>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

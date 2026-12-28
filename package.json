@@ -1,0 +1,12 @@
+{
+  "name": "hcsj-omikuji-2027",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "preview": "python3 -m http.server 4173 --bind 127.0.0.1",
+    "fetch:characters": "node scripts/fetch-characters.mjs",
+    "verify:characters": "node scripts/fetch-characters.mjs --verify-only"
+  }
+}

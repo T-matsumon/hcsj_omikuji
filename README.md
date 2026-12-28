@@ -1,0 +1,49 @@
+# 2027 放置少女おみくじ
+
+モバイルファースト・X（旧Twitter）シェア最適化の、ビルド不要な静的おみくじWebアプリ（HTML / CSS / ES Modules）です。
+
+## 公開・ローカルプレビュー・テスト
+
+ビルド工程なしで、リポジトリ全体をそのまま GitHub Pages 等の静的ホスティングへ公開できます。
+
+```bash
+npm test                                    # 抽選ロジック・X文字数制御の単体テスト（Node.js 組み込み）
+python3 -m http.server 4173 --bind 127.0.0.1 # ローカルプレビュー（http://127.0.0.1:4173/）
+```
+
+> **画像保存エンジンについて**  
+> オンライン環境では CDN 版 `html2canvas`（1.4.1）で結果カード DOM を直接 PNG 化します。オフラインやブロッカー等で読み込めない場合は、同一デザインの Canvas 2D 高精細レンダラーに自動フォールバックします。
+
+## データ・設定の編集箇所
+
+### 1. 副将データ差し替え: `data/characters.json`
+アバターを除外し、初登場レアリティのみで管理するJSON配列です。
+
+```json
+[
+  {
+    "id": "char_001",
+    "name": "キャラ名",
+    "rarity": "MR",
+    "url": "https://game8.jp/houchishoujo/XXXXXX",
+    "votes": null
+  }
+]
+```
+
+- `votes`: 人気投票の得票数（数値または `null`）。正の数を入れると自動で `Math.log10(votes + 10)` の対数重み付け非復元抽出が有効になります。
+- Game8 統合一覧（`https://game8.jp/houchishoujo/208518`）から実データを取得・検証するスクリプトを用意しています:
+  ```bash
+  npm run fetch:characters                                  # オンライン取得・data/characters.json再生成・検証
+  node scripts/fetch-characters.mjs --html saved_208518.html # 保存済みHTMLから再生成・検証
+  npm run verify:characters                                 # 現在のdata/characters.jsonを検証
+  ```
+- 初期状態は動作確認用のサンプル36件です（上記コマンド実行で実データへ差し替わり、既存の `votes` は自動引き継ぎされます）。
+
+### 2. 配分・URL・運勢項目・重み設定: `config/settings.js`
+- `appUrl`: 公開先URL（初期値 `''` のときは実行時の `window.location.href` を自動使用）
+- `hashtag`: ポスト末尾のハッシュタグ（初期値 `'#放置占い'`）
+- `raritySlots`: レアリティごとの表示順・排出人数（初期値: EX 1 / MR 4 / UR閃 2 / UR 2 / SSR 1 / SR 1、計11人）
+- `fortunes`: 総合運の種類・重み・一言メッセージ（「張角大吉」を外したい場合は `weight: 0` に変更）
+- `subFortunes`: 放置少女運勢の項目名・数（カード表示は `label`、Xポスト文は `shortLabel` に自動反映）
+- `voteWeight`: 対数重み付けの係数・オフセット（`logOffset: 10`, `coefficient: 1`）

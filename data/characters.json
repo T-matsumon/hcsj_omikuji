@@ -1,0 +1,43 @@
+[
+  { "id": "char_001", "name": "マーリン", "rarity": "EX", "url": "https://game8.jp/houchishoujo#char_001", "votes": null },
+  { "id": "char_002", "name": "アポロ", "rarity": "EX", "url": "https://game8.jp/houchishoujo#char_002", "votes": null },
+  { "id": "char_003", "name": "アーサー王", "rarity": "EX", "url": "https://game8.jp/houchishoujo#char_003", "votes": null },
+  { "id": "char_004", "name": "ヘーラクレース", "rarity": "EX", "url": "https://game8.jp/houchishoujo#char_004", "votes": null },
+
+  { "id": "char_005", "name": "モルドレッド", "rarity": "MR", "url": "https://game8.jp/houchishoujo#char_005", "votes": null },
+  { "id": "char_006", "name": "カエサル", "rarity": "MR", "url": "https://game8.jp/houchishoujo#char_006", "votes": null },
+  { "id": "char_007", "name": "アウグストゥス", "rarity": "MR", "url": "https://game8.jp/houchishoujo#char_007", "votes": null },
+  { "id": "char_008", "name": "クレオパトラ", "rarity": "MR", "url": "https://game8.jp/houchishoujo#char_008", "votes": null },
+  { "id": "char_009", "name": "卑弥呼", "rarity": "MR", "url": "https://game8.jp/houchishoujo#char_009", "votes": null },
+  { "id": "char_010", "name": "織田信長", "rarity": "MR", "url": "https://game8.jp/houchishoujo#char_010", "votes": null },
+  { "id": "char_011", "name": "上杉謙信", "rarity": "MR", "url": "https://game8.jp/houchishoujo#char_011", "votes": null },
+  { "id": "char_012", "name": "最上義光", "rarity": "MR", "url": "https://game8.jp/houchishoujo#char_012", "votes": null },
+  { "id": "char_013", "name": "楊貴妃", "rarity": "MR", "url": "https://game8.jp/houchishoujo#char_013", "votes": null },
+  { "id": "char_014", "name": "妲己", "rarity": "MR", "url": "https://game8.jp/houchishoujo#char_014", "votes": null },
+  { "id": "char_015", "name": "呂布", "rarity": "MR", "url": "https://game8.jp/houchishoujo#char_015", "votes": null },
+  { "id": "char_016", "name": "張角", "rarity": "MR", "url": "https://game8.jp/houchishoujo#char_016", "votes": null },
+
+  { "id": "char_017", "name": "本多忠勝", "rarity": "UR閃", "url": "https://game8.jp/houchishoujo#char_017", "votes": null },
+  { "id": "char_018", "name": "劉備", "rarity": "UR閃", "url": "https://game8.jp/houchishoujo#char_018", "votes": null },
+  { "id": "char_019", "name": "関羽", "rarity": "UR閃", "url": "https://game8.jp/houchishoujo#char_019", "votes": null },
+  { "id": "char_020", "name": "趙雲", "rarity": "UR閃", "url": "https://game8.jp/houchishoujo#char_020", "votes": null },
+  { "id": "char_021", "name": "諸葛亮", "rarity": "UR閃", "url": "https://game8.jp/houchishoujo#char_021", "votes": null },
+  { "id": "char_022", "name": "周瑜", "rarity": "UR閃", "url": "https://game8.jp/houchishoujo#char_022", "votes": null },
+
+  { "id": "char_023", "name": "孫策", "rarity": "UR", "url": "https://game8.jp/houchishoujo#char_023", "votes": null },
+  { "id": "char_024", "name": "貂蝉", "rarity": "UR", "url": "https://game8.jp/houchishoujo#char_024", "votes": null },
+  { "id": "char_025", "name": "曹操", "rarity": "UR", "url": "https://game8.jp/houchishoujo#char_025", "votes": null },
+  { "id": "char_026", "name": "太史慈", "rarity": "UR", "url": "https://game8.jp/houchishoujo#char_026", "votes": null },
+  { "id": "char_027", "name": "夏侯惇", "rarity": "UR", "url": "https://game8.jp/houchishoujo#char_027", "votes": null },
+  { "id": "char_028", "name": "馬超", "rarity": "UR", "url": "https://game8.jp/houchishoujo#char_028", "votes": null },
+
+  { "id": "char_029", "name": "蔡文姫", "rarity": "SSR", "url": "https://game8.jp/houchishoujo#char_029", "votes": null },
+  { "id": "char_030", "name": "黄月英", "rarity": "SSR", "url": "https://game8.jp/houchishoujo#char_030", "votes": null },
+  { "id": "char_031", "name": "甄姫", "rarity": "SSR", "url": "https://game8.jp/houchishoujo#char_031", "votes": null },
+  { "id": "char_032", "name": "孫尚香", "rarity": "SSR", "url": "https://game8.jp/houchishoujo#char_032", "votes": null },
+
+  { "id": "char_033", "name": "大喬", "rarity": "SR", "url": "https://game8.jp/houchishoujo#char_033", "votes": null },
+  { "id": "char_034", "name": "小喬", "rarity": "SR", "url": "https://game8.jp/houchishoujo#char_034", "votes": null },
+  { "id": "char_035", "name": "鮑三娘", "rarity": "SR", "url": "https://game8.jp/houchishoujo#char_035", "votes": null },
+  { "id": "char_036", "name": "祝融", "rarity": "SR", "url": "https://game8.jp/houchishoujo#char_036", "votes": null }
+]
