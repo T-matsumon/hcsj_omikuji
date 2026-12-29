@@ -994,7 +994,7 @@ body {
   align-items: flex-start;
   justify-content: center;
   overflow-y: auto;
-  padding: max(18px, env(safe-area-inset-top)) 16px calc(200px + env(safe-area-inset-bottom));
+  padding: max(18px, env(safe-area-inset-top)) 16px calc(240px + env(safe-area-inset-bottom));
   background-color: rgba(10, 6, 7, 0.84);
 }
 
@@ -1037,10 +1037,31 @@ body {
   cursor: pointer;
 }
 
+.modal-guide-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background-color: rgba(122, 17, 32, 0.36);
+  border: 1px solid rgba(230, 198, 117, 0.55);
+}
+
 .modal-guide {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.4;
   color: var(--gold-bright);
+  text-align: center;
+}
+
+.modal-subguide {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--white-soft);
+  opacity: 0.9;
   text-align: center;
 }
 
@@ -1058,6 +1079,9 @@ body {
   height: auto;
   border-radius: 8px;
   -webkit-touch-callout: default;
+  -webkit-user-select: auto;
+  user-select: auto;
+  pointer-events: auto;
 }
 
 .modal-actions {

@@ -109,7 +109,7 @@ export function buildTweetText(result, settings, fallbackHref) {
   const ellipsisSuffix = shareCfg.ellipsisSuffix ?? '名 続きはリンクで';
 
   const headerPrefix = settings?.tweetHeaderPrefix ?? '【2027放置少女おみくじ】';
-  const hashtag = settings?.hashtag ?? '#放置占い';
+  const hashtag = settings?.hashtag ?? '#放置占い2027';
   const appUrl = resolveAppUrl(settings?.appUrl, fallbackHref);
 
   const line1 = `${headerPrefix}${result.fortune.label}！`;

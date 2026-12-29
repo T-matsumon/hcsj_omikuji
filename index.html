@@ -26,11 +26,7 @@
       href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./src/styles/main.css?v=20261229c" />
-    <script
-      defer
-      src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"
-    ></script>
+    <link rel="stylesheet" href="./src/styles/main.css?v=20261229d" />
   </head>
   <body>
     <div class="bg-backdrop" aria-hidden="true"></div>
@@ -150,17 +146,20 @@
           <h2 id="image-modal-title" class="modal-title">結果画像の保存</h2>
           <button id="modal-close-btn" type="button" class="modal-close" aria-label="閉じる">×</button>
         </div>
-        <p id="modal-guide" class="modal-guide">画像を長押しして「写真に保存」してください。</p>
+        <div id="modal-guide-box" class="modal-guide-box">
+          <p id="modal-guide" class="modal-guide">下の画像を長押し →「写真に保存」で保存できます。</p>
+          <p id="modal-subguide" class="modal-subguide" hidden></p>
+        </div>
         <div class="modal-preview-wrap">
           <img id="modal-preview-img" class="modal-preview-img" alt="2027 放置少女おみくじ結果画像" />
         </div>
         <div class="modal-actions">
           <button id="modal-share-btn" type="button" class="btn btn--save" hidden>
-            共有・写真に保存
+            写真に保存・共有する
           </button>
-          <a id="modal-download-btn" class="btn btn--secondary" download="hcsj_omikuji_2027.png" href="#">
+          <button id="modal-download-btn" type="button" class="btn btn--save">
             PNGをダウンロード
-          </a>
+          </button>
         </div>
       </div>
     </div>
@@ -171,6 +170,6 @@
       <button id="toast-action-btn" type="button" class="toast-action" hidden>画像を表示</button>
     </div>
 
-    <script type="module" src="./src/main.js?v=20261229c"></script>
+    <script type="module" src="./src/main.js?v=20261229d"></script>
   </body>
 </html>

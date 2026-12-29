@@ -2,7 +2,7 @@ import {
   cornerOrnamentSvg,
   externalArrowSvg,
   stampSealSvg,
-} from './icons.js?v=20261229c';
+} from './icons.js?v=20261229d';
 
 /**
  * HTMLエスケープ（キャラデータ差し替え時の安全性確保）
@@ -154,7 +154,7 @@ export function renderResultCard(container, result, settings) {
     .join('');
 
   const themeClass = `fortune-banner--${escapeHtml(fortune.theme || 'mid')}`;
-  const hashtag = settings.hashtag || '#放置占い';
+  const hashtag = settings.hashtag || '#放置占い2027';
   const year = settings.year || 2027;
 
   container.innerHTML = `

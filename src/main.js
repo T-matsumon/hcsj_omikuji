@@ -1,5 +1,5 @@
-import { settings } from '../config/settings.js?v=20261229c';
-import { drawOmikuji } from './logic/lottery.js?v=20261229c';
+import { settings } from '../config/settings.js?v=20261229d';
+import { drawOmikuji } from './logic/lottery.js?v=20261229d';
 import {
   buildResultShareUrl,
   buildTweetText,
@@ -7,20 +7,20 @@ import {
   decodeResultParam,
   encodeResultParam,
   resolveAppUrl,
-} from './logic/share.js?v=20261229c';
+} from './logic/share.js?v=20261229d';
 import {
   canShareImageFile,
+  detectEnvironment,
   exportResultCardImage,
-  isMobileDevice,
   triggerDownload,
-} from './logic/imageExport.js?v=20261229c';
+} from './logic/imageExport.js?v=20261229d';
 import {
   downloadIconSvg,
   omikujiCylinderSvg,
   retryIconSvg,
   xLogoSvg,
-} from './ui/icons.js?v=20261229c';
-import { renderResultCard } from './ui/render.js?v=20261229c';
+} from './ui/icons.js?v=20261229d';
+import { renderResultCard } from './ui/render.js?v=20261229d';
 
 const els = {
   statusScreen: document.getElementById('status-screen'),
@@ -48,6 +48,7 @@ const els = {
   imageModal: document.getElementById('image-modal'),
   modalCloseBtn: document.getElementById('modal-close-btn'),
   modalGuide: document.getElementById('modal-guide'),
+  modalSubguide: document.getElementById('modal-subguide'),
   modalPreviewImg: document.getElementById('modal-preview-img'),
   modalShareBtn: document.getElementById('modal-share-btn'),
   modalDownloadBtn: document.getElementById('modal-download-btn'),
@@ -106,14 +107,47 @@ function showToast(message, { actionLabel = '', onAction = null, durationMs = 36
   }, durationMs);
 }
 
-function openImageModal(exportData, mobileMode) {
+function openImageModal(exportData) {
+  const env = detectEnvironment();
+  const canShare = canShareImageFile(exportData.file);
+  const hideDownload = env.isIOSWebView;
+
   els.modalPreviewImg.src = exportData.dataUrl;
-  els.modalDownloadBtn.href = exportData.dataUrl;
-  els.modalDownloadBtn.download = exportData.filename;
-  els.modalGuide.textContent = mobileMode
-    ? '画像を長押しして「写真に保存」するか、下のボタンから保存・共有できます。'
-    : '右クリックで保存、または下のボタンからPNGをダウンロードできます。';
-  els.modalShareBtn.hidden = !canShareImageFile(exportData.file);
+  els.modalPreviewImg.dataset.loadedImages = String(exportData.loadedImagesCount ?? 0);
+  els.modalPreviewImg.dataset.totalImages = String(exportData.totalImagesCount ?? 0);
+
+  els.modalShareBtn.hidden = !canShare;
+  els.modalDownloadBtn.hidden = hideDownload;
+  els.modalDownloadBtn.className = canShare ? 'btn btn--secondary' : 'btn btn--save';
+  els.modalDownloadBtn.textContent =
+    env.isIOS && !env.isIOSWebView ? 'ファイルアプリに保存 (PNG)' : 'PNGをダウンロード';
+
+  let guideText = '';
+  let subguideText = '';
+  if (env.isIOSWebView && !canShare) {
+    guideText = '下の画像を長押し →「写真に保存」で保存できます';
+    subguideText =
+      '※Xアプリ内ブラウザではボタン保存ができないため、画像長押しで保存してください（Safariで開くと共有保存も使えます）';
+  } else if (canShare) {
+    guideText = '「写真に保存・共有する」→「画像を保存」、または下の画像を長押しで保存できます';
+  } else if (env.isMobile) {
+    guideText = '下の「PNGをダウンロード」、または画像を長押しして保存できます';
+  } else {
+    guideText = '下の「PNGをダウンロード」、または画像を右クリックして保存できます';
+  }
+
+  if (
+    exportData.totalImagesCount > 0 &&
+    exportData.loadedImagesCount < exportData.totalImagesCount
+  ) {
+    const partialNote = '※一部の副将画像は通信状況により頭文字アイコンで表示しています';
+    subguideText = subguideText ? `${subguideText}\n${partialNote}` : partialNote;
+  }
+
+  els.modalGuide.textContent = guideText;
+  els.modalSubguide.textContent = subguideText;
+  els.modalSubguide.hidden = !subguideText;
+
   els.imageModal.hidden = false;
   els.modalCloseBtn.focus();
 }
@@ -198,6 +232,14 @@ async function handleSaveImage() {
     return;
   }
 
+  if (
+    state.lastExport &&
+    state.lastExport.loadedImagesCount === state.lastExport.totalImagesCount
+  ) {
+    openImageModal(state.lastExport);
+    return;
+  }
+
   state.isExporting = true;
   els.saveImageBtn.disabled = true;
   els.saveImageLabel.textContent = '画像を作成中...';
@@ -209,21 +251,12 @@ async function handleSaveImage() {
       filePrefix: settings.exportImage?.filePrefix,
       fortuneLabel: state.currentResult.fortune.label,
       backgroundColor: settings.exportImage?.backgroundColor,
+      corsImageProxies: settings.exportImage?.corsImageProxies,
       corsImageProxy: settings.exportImage?.corsImageProxy,
       imageTimeoutMs: settings.exportImage?.imageTimeoutMs,
     });
     state.lastExport = exportData;
-
-    const mobileMode = isMobileDevice();
-    if (mobileMode) {
-      openImageModal(exportData, true);
-    } else {
-      triggerDownload(exportData.dataUrl, exportData.filename);
-      showToast('結果画像を保存しました', {
-        actionLabel: '画像を表示',
-        onAction: () => openImageModal(exportData, false),
-      });
-    }
+    openImageModal(exportData);
   } catch (error) {
     console.error('結果画像の生成に失敗しました:', error);
     showToast('画像生成に失敗しました。スクショでお試しください。', { durationMs: 4200 });
@@ -234,14 +267,28 @@ async function handleSaveImage() {
   }
 }
 
+function handleModalDownload() {
+  if (!state.lastExport) {
+    return;
+  }
+  const env = detectEnvironment();
+  triggerDownload(
+    state.lastExport.blob || state.lastExport.dataUrl,
+    state.lastExport.filename,
+  );
+  showToast(
+    env.isIOS && !env.isIOSWebView
+      ? 'PNGの保存を開始しました（「ファイル」アプリを確認してください）'
+      : 'PNG画像を保存しました',
+  );
+}
+
 async function handleModalShare() {
   if (!state.lastExport?.file || !canShareImageFile(state.lastExport.file)) {
     return;
   }
   try {
     await navigator.share({
-      title: settings.appTitle,
-      text: `${settings.appTitle}の結果（${state.currentResult?.fortune?.label || ''}）`,
       files: [state.lastExport.file],
     });
   } catch (error) {
@@ -308,6 +355,7 @@ function bindEvents() {
   els.retryBtn.addEventListener('click', runDrawSequence);
   els.saveImageBtn.addEventListener('click', handleSaveImage);
   els.modalShareBtn.addEventListener('click', handleModalShare);
+  els.modalDownloadBtn.addEventListener('click', handleModalDownload);
   els.modalCloseBtn.addEventListener('click', closeImageModal);
   els.reloadBtn.addEventListener('click', loadCharacters);
 

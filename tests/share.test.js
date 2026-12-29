@@ -41,7 +41,7 @@ test('countXWeight counts ASCII as 1, full-width and emoji as 2, and any URL as 
 
   const longUrl = 'https://example.com/' + 'a'.repeat(150);
   assert.equal(countXWeight(longUrl), 23);
-  assert.equal(countXWeight(`#放置占い\n${longUrl}`), 9 + 1 + 23);
+  assert.equal(countXWeight(`#放置占い2027\n${longUrl}`), 13 + 1 + 23);
 });
 
 test('resolveAppUrl prefers configured URL and falls back when empty', () => {
@@ -73,7 +73,7 @@ test('buildTweetText includes exact format and all 11 names when within 280 weig
   assert.equal(lines[0], '【2027放置少女おみくじ】大吉！');
   assert.equal(lines[1], '願い返し◎ 同盟〇 ガチャ◎ 育成〇');
   assert.equal(lines[2], `開運副将：${names.join('・')}`);
-  assert.equal(lines[3], '#放置占い');
+  assert.equal(lines[3], '#放置占い2027');
   assert.equal(lines[4], 'https://example.com/');
   assert.ok(countXWeight(text) <= 280);
 
@@ -92,7 +92,7 @@ test('buildTweetText auto-truncates long 11-name lineup to maximum fit within 28
   assert.ok(weight <= 280, `Expected weight <= 280, got ${weight}`);
 
   const lines = text.split('\n');
-  assert.equal(lines.at(-2), '#放置占い');
+  assert.equal(lines.at(-2), '#放置占い2027');
   assert.equal(lines.at(-1), 'https://example.com/');
   assert.match(lines[2], /…ほか\d+名 続きはリンクで$/);
 
@@ -121,7 +121,7 @@ test('buildTweetText handles a 150-character URL as 23 weight and preserves foot
 
   assert.ok(countXWeight(text) <= 280);
   const lines = text.split('\n');
-  assert.equal(lines.at(-2), '#放置占い');
+  assert.equal(lines.at(-2), '#放置占い2027');
   assert.equal(lines.at(-1), longUrl);
 });
 

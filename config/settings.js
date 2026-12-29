@@ -19,7 +19,7 @@ export const settings = {
   // 空文字 '' の場合は実行時に現在のページURL（window.location.href）を使用します。
   // 公開先が確定したら 'https://example.com/' のように固定URLを設定してください。
   appUrl: '',
-  hashtag: '#放置占い',
+  hashtag: '#放置占い2027',
   tweetHeaderPrefix: '【2027放置少女おみくじ】',
 
   // === 演出時間（ミリ秒） ===
@@ -151,7 +151,11 @@ export const settings = {
   exportImage: {
     filePrefix: 'hcsj_omikuji_2027',
     backgroundColor: '#1B1214',
-    corsImageProxy: 'https://wsrv.nl/?url={url}&w=96&h=96&fit=cover&output=png',
-    imageTimeoutMs: 5000,
+    corsImageProxy: 'https://wsrv.nl/?url={url}&w=120&h=120&fit=cover&output=png',
+    corsImageProxies: [
+      'https://wsrv.nl/?url={url}&w=120&h=120&fit=cover&output=png',
+      'https://images.weserv.nl/?url={url}&w=120&h=120&fit=cover&output=png',
+    ],
+    imageTimeoutMs: 8000,
   },
 };

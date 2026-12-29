@@ -1,11 +1,11 @@
 /**
- * 結果カード PNG 画像化モジュール（ゼロ依存）
+ * 結果カード PNG 画像化モジュール（ゼロ依存・純粋 Canvas 2D）
  *
- * 1. カード内のキャラサムネイルを CORS 安全に事前検証（timeout 1000ms）し、
- *    成功した画像は dataURL / Image としてそのまま描画、CORS拒否・オフライン時は
- *    頭文字モノグラムフォールバックへ切り替えることで SecurityError / 欠けを防ぐ
- * 2. window.html2canvas（CDN読み込み済み）が利用可能なら結果カードDOMをキャプチャ
- * 3. オフライン・失敗時は同一デザインの Canvas 2D 高精細レンダラーへフォールバック
+ * 1. カード内のキャラサムネイルを CORS 安全な fetch -> Blob -> ObjectURL ->
+ *    オフスクリーン Canvas 経由で取得（失敗時は crossOrigin="anonymous" Image を試行）し、
+ *    取得できない場合のみ頭文字モノグラムへフォールバックする
+ * 2. html2canvas の DOM クローン / iOS WebKit キャッシュ汚染問題を避けるため、
+ *    高精細 Canvas 2D レンダラーで直接 PNG を描画する
  */
 
 const SERIF_STACK =
@@ -49,22 +49,34 @@ function createRainbowGradient(ctx, x, y, w, h) {
 }
 
 /**
+ * 実行環境（iOS / Android / iOS内WebView / モバイル）を判定する。
+ * 単体テスト用に navigator / window を引数で注入できる。
+ */
+export function detectEnvironment(
+  nav = typeof navigator !== 'undefined' ? navigator : undefined,
+  win = typeof window !== 'undefined' ? window : undefined,
+) {
+  const ua = nav?.userAgent || '';
+  const platform = nav?.platform || '';
+  const maxTouchPoints = Number(nav?.maxTouchPoints || 0);
+  const isIOS = /iPad|iPhone|iPod/i.test(ua) || (platform === 'MacIntel' && maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(ua);
+  const isIOSWebView =
+    isIOS &&
+    (!/Safari/i.test(ua) || /Twitter|FBAN|FBAV|Instagram|Line\//i.test(ua)) &&
+    !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
+  const isCoarsePointer = Boolean(
+    win?.matchMedia?.('(pointer: coarse)')?.matches && win.innerWidth <= 900,
+  );
+  const isMobile = isIOS || isAndroid || isCoarsePointer;
+  return { isIOS, isAndroid, isIOSWebView, isMobile };
+}
+
+/**
  * スマホ / タブレット等のモバイル環境かを判定する。
  */
 export function isMobileDevice() {
-  if (typeof navigator === 'undefined') {
-    return false;
-  }
-  const ua = navigator.userAgent || '';
-  const isIOS =
-    /iPad|iPhone|iPod/.test(ua) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const isAndroid = /Android/i.test(ua);
-  const isCoarsePointer =
-    typeof window !== 'undefined' &&
-    window.matchMedia?.('(pointer: coarse)').matches &&
-    window.innerWidth <= 900;
-  return isIOS || isAndroid || isCoarsePointer;
+  return detectEnvironment().isMobile;
 }
 
 async function waitForFontsReady(timeoutMs = 1200) {
@@ -95,15 +107,52 @@ function getInitialChar(name) {
 }
 
 /**
- * 画像URLをCORS安全に読み込むための候補URLリストを返す。
- * 外部 http/https URL かつプロキシ設定がある場合は [プロキシURL, 元URL] の順で試行する。
+ * data URL（例: data:image/png;base64,...）を Blob へ変換する。
  */
-export function buildCorsImageCandidates(rawUrl, proxyTemplate = '') {
+export function dataUrlToBlob(dataUrl) {
+  if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) {
+    return null;
+  }
+  const commaIdx = dataUrl.indexOf(',');
+  if (commaIdx === -1) {
+    return null;
+  }
+  const header = dataUrl.slice(5, commaIdx);
+  const body = dataUrl.slice(commaIdx + 1);
+  if (!header.includes(';base64') || !body) {
+    return null;
+  }
+  const mime = header.split(';')[0] || 'image/png';
+  try {
+    const binary = atob(body);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return new Blob([bytes], { type: mime });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 画像URLをCORS安全に読み込むための候補URLリストを返す。
+ * 外部 http/https URL かつプロキシ設定がある場合は [プロキシURL群..., 元URL] の順で試行する。
+ */
+export function buildCorsImageCandidates(rawUrl, proxyTemplates = '') {
   const url = String(rawUrl ?? '').trim();
   if (!url || url.startsWith('data:')) {
     return [];
   }
   const candidates = [];
+  const seen = new Set();
+  const addCandidate = (value) => {
+    if (value && !seen.has(value)) {
+      seen.add(value);
+      candidates.push(value);
+    }
+  };
+
   let isExternalHttp = false;
   try {
     const baseOrigin = typeof window !== 'undefined' ? window.location?.origin : undefined;
@@ -115,21 +164,39 @@ export function buildCorsImageCandidates(rawUrl, proxyTemplate = '') {
     isExternalHttp = false;
   }
 
-  if (isExternalHttp && proxyTemplate && proxyTemplate.includes('{url}')) {
-    candidates.push(proxyTemplate.replace('{url}', encodeURIComponent(url)));
+  const templates = Array.isArray(proxyTemplates)
+    ? proxyTemplates
+    : proxyTemplates
+      ? [proxyTemplates]
+      : [];
+
+  if (isExternalHttp) {
+    const encoded = encodeURIComponent(url);
+    for (const template of templates) {
+      const cleaned = typeof template === 'string' ? template.trim() : '';
+      if (cleaned && cleaned.includes('{url}')) {
+        addCandidate(cleaned.replace('{url}', encoded));
+      }
+    }
   }
-  candidates.push(url);
+  addCandidate(url);
   return candidates;
 }
 
-function tryLoadCorsImageOnce(candidateUrl, timeoutMs = 5000) {
+function loadImageIntoCleanCanvas(
+  src,
+  timeoutMs = 8000,
+  { crossOrigin = null, verifyUntainted = false } = {},
+) {
   return new Promise((resolve) => {
-    if (!candidateUrl || typeof Image === 'undefined') {
+    if (!src || typeof Image === 'undefined' || typeof document === 'undefined') {
       resolve(null);
       return;
     }
     const img = new Image();
-    img.crossOrigin = 'anonymous';
+    if (crossOrigin) {
+      img.crossOrigin = crossOrigin;
+    }
     img.referrerPolicy = 'no-referrer';
     let settled = false;
     const done = (val) => {
@@ -146,27 +213,87 @@ function tryLoadCorsImageOnce(candidateUrl, timeoutMs = 5000) {
           done(null);
           return;
         }
-        const c = document.createElement('canvas');
-        c.width = img.naturalWidth;
-        c.height = img.naturalHeight;
-        const cctx = c.getContext('2d');
-        cctx.drawImage(img, 0, 0);
-        const dataUrl = c.toDataURL('image/png');
-        done({ img, dataUrl });
+        const offscreen = document.createElement('canvas');
+        offscreen.width = img.naturalWidth;
+        offscreen.height = img.naturalHeight;
+        const octx = offscreen.getContext('2d');
+        if (!octx) {
+          done(null);
+          return;
+        }
+        octx.drawImage(img, 0, 0);
+        if (verifyUntainted) {
+          offscreen.toDataURL('image/png');
+        }
+        done({ source: offscreen, width: offscreen.width, height: offscreen.height });
       } catch {
-        // CORS汚染などで toDataURL 不可の場合はフォールバック
+        // CORS汚染などで読み出し不可の場合はフォールバック
         done(null);
       }
     };
     img.onerror = () => done(null);
-    img.src = candidateUrl;
+    img.src = src;
   });
 }
 
-async function loadSingleCorsImage(url, { proxyTemplate = '', timeoutMs = 5000 } = {}) {
-  const candidates = buildCorsImageCandidates(url, proxyTemplate);
+async function tryLoadCorsImageViaFetch(candidateUrl, timeoutMs = 8000) {
+  if (
+    !candidateUrl ||
+    typeof fetch !== 'function' ||
+    typeof URL === 'undefined' ||
+    typeof URL.createObjectURL !== 'function'
+  ) {
+    return null;
+  }
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  let objectUrl = null;
+  try {
+    const res = await fetch(candidateUrl, {
+      mode: 'cors',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      signal: controller?.signal,
+    });
+    if (!res.ok) {
+      return null;
+    }
+    const blob = await res.blob();
+    if (!blob || blob.size === 0) {
+      return null;
+    }
+    objectUrl = URL.createObjectURL(blob);
+    return await loadImageIntoCleanCanvas(objectUrl, timeoutMs);
+  } catch {
+    return null;
+  } finally {
+    if (timer) {
+      clearTimeout(timer);
+    }
+    if (objectUrl && typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+}
+
+async function loadSingleCorsImage(
+  url,
+  { proxyTemplates = '', proxyTemplate = '', timeoutMs = 8000 } = {},
+) {
+  const templates =
+    Array.isArray(proxyTemplates) && proxyTemplates.length > 0
+      ? proxyTemplates
+      : proxyTemplates || proxyTemplate || '';
+  const candidates = buildCorsImageCandidates(url, templates);
   for (const candidate of candidates) {
-    const loaded = await tryLoadCorsImageOnce(candidate, timeoutMs);
+    const fetched = await tryLoadCorsImageViaFetch(candidate, timeoutMs);
+    if (fetched) {
+      return fetched;
+    }
+    const loaded = await loadImageIntoCleanCanvas(candidate, timeoutMs, {
+      crossOrigin: 'anonymous',
+      verifyUntainted: true,
+    });
     if (loaded) {
       return loaded;
     }
@@ -176,7 +303,7 @@ async function loadSingleCorsImage(url, { proxyTemplate = '', timeoutMs = 5000 }
 
 /**
  * 結果カードに含まれるキャラ画像URLをCORS安全に事前取得する。
- * 返却 Map の値: { img, dataUrl }（失敗したURLは含まれない）。
+ * 返却 Map の値: { source, width, height }（失敗したURLは含まれない）。
  */
 async function loadCorsImageDataMap(lineup = [], options = {}) {
   const uniqueUrls = [...new Set(lineup.map((ch) => ch?.image).filter(Boolean))];
@@ -310,13 +437,13 @@ function drawThumb(ctx, ch, x, y, size, corsMap, rStyle, isLead) {
   ctx.clip();
 
   const loaded = ch?.image ? corsMap?.get(ch.image) : null;
-  if (loaded?.img) {
-    const iw = loaded.img.naturalWidth;
-    const ih = loaded.img.naturalHeight;
-    const scale = Math.max(size / iw, size / ih);
-    const dw = iw * scale;
-    const dh = ih * scale;
-    ctx.drawImage(loaded.img, x + (size - dw) / 2, y, dw, dh);
+  if (loaded?.source && loaded.width > 0 && loaded.height > 0) {
+    const scale = Math.max(size / loaded.width, size / loaded.height);
+    const dw = loaded.width * scale;
+    const dh = loaded.height * scale;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(loaded.source, x + (size - dw) / 2, y, dw, dh);
   } else {
     ctx.fillStyle = rStyle.rainbow
       ? createRainbowGradient(ctx, x, y, size, size)
@@ -668,120 +795,113 @@ function renderResultCardToCanvas(
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#B51D29';
   ctx.font = `700 10.5px ${SANS_STACK}`;
-  ctx.fillText(settings?.hashtag || '#放置占い', contentX + 12, footerY + footerH / 2);
+  ctx.fillText(settings?.hashtag || '#放置占い2027', contentX + 12, footerY + footerH / 2);
 
   return canvas;
 }
 
 /**
- * 結果カード DOM を PNG 画像化する。
+ * 結果カードを純粋 Canvas 2D で高精細 PNG 画像化する。
  */
 export async function exportResultCardImage(element, options = {}) {
-  if (!element) {
-    throw new Error('画像化する結果カードが見つかりませんでした。');
-  }
-
   const {
     result = null,
     settings = null,
     filePrefix = 'hcsj_omikuji_2027',
     fortuneLabel = 'result',
     backgroundColor = '#1B1214',
+    corsImageProxies = settings?.exportImage?.corsImageProxies,
     corsImageProxy = settings?.exportImage?.corsImageProxy || '',
-    imageTimeoutMs = settings?.exportImage?.imageTimeoutMs || 5000,
+    imageTimeoutMs = settings?.exportImage?.imageTimeoutMs || 8000,
   } = options;
 
+  if (!result) {
+    throw new Error('画像化する結果データが見つかりませんでした。');
+  }
+
+  const proxyTemplates =
+    Array.isArray(corsImageProxies) && corsImageProxies.length > 0
+      ? corsImageProxies
+      : corsImageProxy || '';
+
   await waitForFontsReady(1200);
-  const corsMap = await loadCorsImageDataMap(result?.lineup || [], {
-    proxyTemplate: corsImageProxy,
+  const lineup = result.lineup || [];
+  const corsMap = await loadCorsImageDataMap(lineup, {
+    proxyTemplates,
     timeoutMs: imageTimeoutMs,
   });
 
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 2 : 2;
   const scale = Math.min(Math.max(dpr, 2), 3);
-
-  let canvas = null;
-  let engine = 'html2canvas';
-
-  if (typeof window !== 'undefined' && typeof window.html2canvas === 'function') {
-    try {
-      canvas = await window.html2canvas(element, {
-        scale,
-        backgroundColor,
-        useCORS: true,
-        allowTaint: false,
-        logging: false,
-        scrollX: 0,
-        scrollY: -window.scrollY,
-        ignoreElements: (el) => el.hasAttribute?.('data-html2canvas-ignore'),
-        onclone: (clonedDoc) => {
-          clonedDoc.querySelectorAll('img.char-thumb').forEach((imgEl) => {
-            const rawSrc = imgEl.getAttribute('src') || '';
-            const loaded = corsMap.get(rawSrc);
-            const wrap = imgEl.closest('.char-thumb-wrap');
-            if (loaded?.dataUrl) {
-              imgEl.removeAttribute('loading');
-              imgEl.removeAttribute('srcset');
-              imgEl.removeAttribute('referrerpolicy');
-              imgEl.removeAttribute('crossorigin');
-              imgEl.setAttribute('src', loaded.dataUrl);
-              if (wrap) {
-                wrap.classList.remove('is-fallback');
-              }
-            } else if (wrap) {
-              wrap.classList.add('is-fallback');
-              imgEl.remove();
-            }
-          });
-        },
-      });
-    } catch (error) {
-      console.warn('html2canvas でのキャプチャに失敗したため、Canvas 2D フォールバックを使用します:', error);
-      canvas = null;
-    }
-  }
-
-  if (!canvas) {
-    if (!result) {
-      throw new Error('画像生成エンジンを利用できませんでした。');
-    }
-    engine = 'canvas-fallback';
-    canvas = renderResultCardToCanvas(result, settings, { backgroundColor, scale, corsMap });
-  }
+  const canvas = renderResultCardToCanvas(result, settings, { backgroundColor, scale, corsMap });
 
   const dataUrl = canvas.toDataURL('image/png');
-  const blob = await canvasToBlob(canvas);
+  const blob = (await canvasToBlob(canvas)) || dataUrlToBlob(dataUrl);
   const filename = `${filePrefix}_${sanitizeFilenamePart(fortuneLabel)}.png`;
   const file =
     blob && typeof File === 'function'
       ? new File([blob], filename, { type: 'image/png' })
       : null;
 
-  return { dataUrl, blob, file, filename, engine };
+  const totalImagesCount = lineup.filter((ch) => Boolean(ch?.image)).length;
+  const loadedImagesCount = lineup.filter((ch) => ch?.image && corsMap.has(ch.image)).length;
+
+  return {
+    dataUrl,
+    blob,
+    file,
+    filename,
+    engine: 'canvas-2d',
+    loadedImagesCount,
+    totalImagesCount,
+  };
 }
 
 /**
- * PNG画像のダウンロードを開始する。
+ * PNG画像のダウンロードを開始する（Blob ObjectURL 優先）。
  */
-export function triggerDownload(dataUrl, filename) {
+export function triggerDownload(blobOrDataUrl, filename) {
+  const isBlob = typeof Blob !== 'undefined' && blobOrDataUrl instanceof Blob;
+  let href = '';
+  let revokeUrl = null;
+
+  if (isBlob && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+    href = URL.createObjectURL(blobOrDataUrl);
+    revokeUrl = href;
+  } else {
+    href = String(blobOrDataUrl || '');
+  }
+
+  if (!href) {
+    return;
+  }
+
   const link = document.createElement('a');
-  link.href = dataUrl;
+  link.href = href;
   link.download = filename;
   link.rel = 'noopener';
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+
+  if (revokeUrl && typeof URL.revokeObjectURL === 'function') {
+    setTimeout(() => URL.revokeObjectURL(revokeUrl), 60_000);
+  }
 }
 
 /**
  * Web Share API でファイル共有が可能かを返す。
  */
 export function canShareImageFile(file) {
-  return Boolean(
-    file &&
-      typeof navigator !== 'undefined' &&
-      typeof navigator.share === 'function' &&
-      typeof navigator.canShare === 'function' &&
-      navigator.canShare({ files: [file] }),
-  );
+  try {
+    return Boolean(
+      file &&
+        typeof navigator !== 'undefined' &&
+        typeof navigator.share === 'function' &&
+        typeof navigator.canShare === 'function' &&
+        navigator.canShare({ files: [file] }),
+    );
+  } catch {
+    return false;
+  }
 }
