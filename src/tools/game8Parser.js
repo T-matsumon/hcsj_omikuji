@@ -9,6 +9,8 @@
  * - MR聖 / MR(聖) / MR・聖 は "MR" に正規化、UR・閃 は "UR閃" に正規化
  */
 
+import { isCollabName } from './collabCharacters.js';
+
 export const ALLOWED_RARITIES = ['EX', 'MR', 'UR閃', 'UR', 'SSR', 'SR', 'R'];
 
 const RARITY_ORDER = new Map(ALLOWED_RARITIES.map((r, idx) => [r, idx]));
@@ -528,6 +530,7 @@ export function parseUnifiedTable(html, baseUrl = 'https://game8.jp/houchishoujo
     excludedAvatarRarity: 0,
     excludedAvatarName: 0,
     excludedNonCombatant: 0,
+    excludedCollab: 0,
     excludedRarity: 0,
     excludedDuplicateUrl: 0,
     excludedMissing: 0,
@@ -566,6 +569,11 @@ export function parseUnifiedTable(html, baseUrl = 'https://game8.jp/houchishoujo
 
     if (rawJob === '-') {
       stats.excludedNonCombatant += 1;
+      continue;
+    }
+
+    if (isCollabName(entry.name)) {
+      stats.excludedCollab += 1;
       continue;
     }
 
@@ -616,6 +624,7 @@ export function parseRarityTable(html, targetRarity, baseUrl) {
     rawRows: 0,
     excludedAvatarName: 0,
     excludedNonCombatant: 0,
+    excludedCollab: 0,
     excludedDuplicateUrl: 0,
     excludedMissing: 0,
   };
@@ -643,6 +652,10 @@ export function parseRarityTable(html, targetRarity, baseUrl) {
     }
     if (rawJob === '-') {
       stats.excludedNonCombatant += 1;
+      continue;
+    }
+    if (isCollabName(extracted.name)) {
+      stats.excludedCollab += 1;
       continue;
     }
     if (seenUrls.has(extracted.url)) {
@@ -730,6 +743,7 @@ export function finalizeCharacters(rawEntries, existingCharacters = []) {
 export function verifyCharacters(characters) {
   const countsByRarity = Object.fromEntries(ALLOWED_RARITIES.map((r) => [r, 0]));
   const avatarViolations = [];
+  const collabViolations = [];
   let invalidRarityCount = 0;
   let invalidUrlCount = 0;
   let duplicateUrlCount = 0;
@@ -753,6 +767,9 @@ export function verifyCharacters(characters) {
     const rarity = String(ch.rarity ?? '');
     if (isAvatarName(name) || name.includes('アバター') || rarity.includes('アバター')) {
       avatarViolations.push({ id: ch.id, name, rarity });
+    }
+    if (isCollabName(name)) {
+      collabViolations.push({ id: ch.id, name, rarity });
     }
 
     const validUrl = resolveGame8Url(ch.url, 'https://game8.jp/houchishoujo/208518');
@@ -790,6 +807,7 @@ export function verifyCharacters(characters) {
     Array.isArray(characters) &&
     characters.length > 0 &&
     avatarViolations.length === 0 &&
+    collabViolations.length === 0 &&
     invalidRarityCount === 0 &&
     invalidUrlCount === 0 &&
     duplicateUrlCount === 0 &&
@@ -801,6 +819,7 @@ export function verifyCharacters(characters) {
     countsByRarity,
     spotChecks,
     avatarViolations,
+    collabViolations,
     invalidRarityCount,
     invalidUrlCount,
     duplicateUrlCount,

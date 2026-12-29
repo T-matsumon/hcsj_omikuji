@@ -134,6 +134,32 @@ const MOCK_UNIFIED_HTML = `
         <td>R</td>
         <td>-</td>
       </tr>
+      <!-- 除外対象: コラボ副将 -->
+      <tr>
+        <td><a href="/houchishoujo/800006"><img alt="ミリム・ナーヴァの画像" data-src="https://img.game8.jp/14/milim.png/show" />ミリム・ナーヴァ</a></td>
+        <td>EX</td>
+        <td>武将</td>
+      </tr>
+      <tr>
+        <td><a href="/houchishoujo/800007"><img alt="中野五月の画像" data-src="https://img.game8.jp/15/itsuki.png/show" />中野五月</a></td>
+        <td>MR</td>
+        <td>謀士</td>
+      </tr>
+      <tr>
+        <td><a href="/houchishoujo/800008"><img alt="エルザの画像" data-src="https://img.game8.jp/16/erza.png/show" />エルザ</a></td>
+        <td>UR閃</td>
+        <td>武将</td>
+      </tr>
+      <tr>
+        <td><a href="/houchishoujo/800009"><img alt="孫策伯符の画像" data-src="https://img.game8.jp/17/sonsaku.png/show" />孫策伯符</a></td>
+        <td>UR閃</td>
+        <td>武将</td>
+      </tr>
+      <tr>
+        <td><a href="/houchishoujo/800010"><img alt="照井有栖の画像" data-src="https://img.game8.jp/18/alice.png/show" />照井有栖</a></td>
+        <td>MR</td>
+        <td>弓将</td>
+      </tr>
       <!-- 除外対象: 重複URL -->
       <tr>
         <td><a href="https://game8.jp/houchishoujo/700003">黄帝</a></td>
@@ -146,13 +172,14 @@ const MOCK_UNIFIED_HTML = `
 </html>
 `;
 
-test('parseUnifiedTable extracts main table rows including R combatants and image URLs while excluding avatars and non-combatants', () => {
+test('parseUnifiedTable extracts main table rows including R combatants and image URLs while excluding avatars, non-combatants, and collabs', () => {
   const { entries, stats } = parseUnifiedTable(MOCK_UNIFIED_HTML);
 
   assert.equal(entries.length, 12);
   assert.equal(stats.excludedAvatarRarity, 2);
   assert.equal(stats.excludedAvatarName, 2);
   assert.equal(stats.excludedNonCombatant, 1);
+  assert.equal(stats.excludedCollab, 5);
   assert.equal(stats.excludedRarity, 0);
   assert.equal(stats.excludedDuplicateUrl, 1);
 
@@ -166,6 +193,11 @@ test('parseUnifiedTable extracts main table rows including R combatants and imag
   assert.ok(!names.includes('［旅立ち］星嵐'));
   assert.ok(!names.includes('[限定]テスト'));
   assert.ok(!names.includes('星嵐'));
+  assert.ok(!names.includes('ミリム・ナーヴァ'));
+  assert.ok(!names.includes('中野五月'));
+  assert.ok(!names.includes('エルザ'));
+  assert.ok(!names.includes('孫策伯符'));
+  assert.ok(!names.includes('照井有栖'));
   assert.ok(names.includes('黄月英'));
   assert.ok(names.includes('張星彩'));
 
@@ -190,6 +222,7 @@ test('parseUnifiedTable extracts main table rows including R combatants and imag
   const report = verifyCharacters(finalized);
   assert.equal(report.ok, true);
   assert.equal(report.avatarViolations.length, 0);
+  assert.equal(report.collabViolations.length, 0);
   assert.equal(report.invalidRarityCount, 0);
   assert.equal(report.invalidUrlCount, 0);
   assert.equal(report.duplicateUrlCount, 0);
@@ -203,6 +236,14 @@ test('parseUnifiedTable extracts main table rows including R combatants and imag
     SR: 2,
     R: 2,
   });
+
+  // verifyCharacters fails when a collab character slips in
+  const tainted = verifyCharacters([
+    ...finalized,
+    { id: 'char_999', name: 'エルザ', rarity: 'UR閃', url: 'https://game8.jp/houchishoujo/999991', image: 'https://img.game8.jp/x.png', votes: null },
+  ]);
+  assert.equal(tainted.ok, false);
+  assert.equal(tainted.collabViolations.length, 1);
 });
 
 test('parseUnifiedTable rejects HTML with missing or ambiguous main tables', () => {

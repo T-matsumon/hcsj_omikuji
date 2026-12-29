@@ -2,7 +2,7 @@ import {
   cornerOrnamentSvg,
   externalArrowSvg,
   stampSealSvg,
-} from './icons.js';
+} from './icons.js?v=20261229c';
 
 /**
  * HTMLエスケープ（キャラデータ差し替え時の安全性確保）
@@ -97,7 +97,7 @@ export function renderResultCard(container, result, settings) {
                 alt=""
                 width="${thumbSize}"
                 height="${thumbSize}"
-                loading="lazy"
+                loading="eager"
                 decoding="async"
                 referrerpolicy="no-referrer"
               />

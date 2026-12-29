@@ -94,9 +94,37 @@ function getInitialChar(name) {
   return [...(match || cleaned || '?')][0] || '?';
 }
 
-function loadSingleCorsImage(url, timeoutMs = 1000) {
+/**
+ * 画像URLをCORS安全に読み込むための候補URLリストを返す。
+ * 外部 http/https URL かつプロキシ設定がある場合は [プロキシURL, 元URL] の順で試行する。
+ */
+export function buildCorsImageCandidates(rawUrl, proxyTemplate = '') {
+  const url = String(rawUrl ?? '').trim();
+  if (!url || url.startsWith('data:')) {
+    return [];
+  }
+  const candidates = [];
+  let isExternalHttp = false;
+  try {
+    const baseOrigin = typeof window !== 'undefined' ? window.location?.origin : undefined;
+    const parsed = baseOrigin ? new URL(url, baseOrigin) : new URL(url);
+    isExternalHttp =
+      (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+      (!baseOrigin || parsed.origin !== baseOrigin);
+  } catch {
+    isExternalHttp = false;
+  }
+
+  if (isExternalHttp && proxyTemplate && proxyTemplate.includes('{url}')) {
+    candidates.push(proxyTemplate.replace('{url}', encodeURIComponent(url)));
+  }
+  candidates.push(url);
+  return candidates;
+}
+
+function tryLoadCorsImageOnce(candidateUrl, timeoutMs = 5000) {
   return new Promise((resolve) => {
-    if (!url || typeof Image === 'undefined') {
+    if (!candidateUrl || typeof Image === 'undefined') {
       resolve(null);
       return;
     }
@@ -131,22 +159,36 @@ function loadSingleCorsImage(url, timeoutMs = 1000) {
       }
     };
     img.onerror = () => done(null);
-    img.src = url;
+    img.src = candidateUrl;
   });
+}
+
+async function loadSingleCorsImage(url, { proxyTemplate = '', timeoutMs = 5000 } = {}) {
+  const candidates = buildCorsImageCandidates(url, proxyTemplate);
+  for (const candidate of candidates) {
+    const loaded = await tryLoadCorsImageOnce(candidate, timeoutMs);
+    if (loaded) {
+      return loaded;
+    }
+  }
+  return null;
 }
 
 /**
  * 結果カードに含まれるキャラ画像URLをCORS安全に事前取得する。
  * 返却 Map の値: { img, dataUrl }（失敗したURLは含まれない）。
  */
-async function loadCorsImageDataMap(lineup = [], timeoutMs = 1000) {
+async function loadCorsImageDataMap(lineup = [], options = {}) {
   const uniqueUrls = [...new Set(lineup.map((ch) => ch?.image).filter(Boolean))];
   const map = new Map();
   if (uniqueUrls.length === 0) {
     return map;
   }
   const results = await Promise.all(
-    uniqueUrls.map(async (url) => ({ url, data: await loadSingleCorsImage(url, timeoutMs) })),
+    uniqueUrls.map(async (url) => ({
+      url,
+      data: await loadSingleCorsImage(url, options),
+    })),
   );
   for (const { url, data } of results) {
     if (data) {
@@ -645,10 +687,15 @@ export async function exportResultCardImage(element, options = {}) {
     filePrefix = 'hcsj_omikuji_2027',
     fortuneLabel = 'result',
     backgroundColor = '#1B1214',
+    corsImageProxy = settings?.exportImage?.corsImageProxy || '',
+    imageTimeoutMs = settings?.exportImage?.imageTimeoutMs || 5000,
   } = options;
 
   await waitForFontsReady(1200);
-  const corsMap = await loadCorsImageDataMap(result?.lineup || [], 1000);
+  const corsMap = await loadCorsImageDataMap(result?.lineup || [], {
+    proxyTemplate: corsImageProxy,
+    timeoutMs: imageTimeoutMs,
+  });
 
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 2 : 2;
   const scale = Math.min(Math.max(dpr, 2), 3);
@@ -673,6 +720,10 @@ export async function exportResultCardImage(element, options = {}) {
             const loaded = corsMap.get(rawSrc);
             const wrap = imgEl.closest('.char-thumb-wrap');
             if (loaded?.dataUrl) {
+              imgEl.removeAttribute('loading');
+              imgEl.removeAttribute('srcset');
+              imgEl.removeAttribute('referrerpolicy');
+              imgEl.removeAttribute('crossorigin');
               imgEl.setAttribute('src', loaded.dataUrl);
               if (wrap) {
                 wrap.classList.remove('is-fallback');

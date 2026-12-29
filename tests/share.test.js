@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { settings } from '../config/settings.js';
+import { drawOmikuji } from '../src/logic/lottery.js';
 import {
+  buildResultShareUrl,
   buildTweetText,
   buildXIntentUrl,
   countXWeight,
+  decodeResultParam,
+  encodeResultParam,
   resolveAppUrl,
 } from '../src/logic/share.js';
 
@@ -118,4 +123,37 @@ test('buildTweetText handles a 150-character URL as 23 weight and preserves foot
   const lines = text.split('\n');
   assert.equal(lines.at(-2), '#放置占い');
   assert.equal(lines.at(-1), longUrl);
+});
+
+test('encodeResultParam and decodeResultParam roundtrip real dataset results accurately', async () => {
+  const raw = await readFile(new URL('../data/characters.json', import.meta.url), 'utf8');
+  const characters = JSON.parse(raw);
+
+  const result = drawOmikuji(characters, settings);
+  const encoded = encodeResultParam(result, settings);
+  assert.match(encoded, /^v1\.[0-9a-z]+\.[0-9a-z]+\.[0-9a-z-]+$/i);
+
+  const decoded = decodeResultParam(encoded, characters, settings);
+  assert.ok(decoded);
+  assert.equal(decoded.isShared, true);
+  assert.equal(decoded.fortune.id, result.fortune.id);
+  assert.deepEqual(
+    decoded.subFortunes.map((s) => s.symbol),
+    result.subFortunes.map((s) => s.symbol),
+  );
+  assert.deepEqual(
+    decoded.lineup.map((c) => c.url),
+    result.lineup.map((c) => c.url),
+  );
+
+  const shareUrl = buildResultShareUrl('https://t-matsumon.github.io/hcsj_omikuji/', result, settings);
+  assert.ok(shareUrl.startsWith('https://t-matsumon.github.io/hcsj_omikuji/?r=v1.'));
+  const tweetText = buildTweetText(result, { ...settings, appUrl: shareUrl });
+  assert.ok(countXWeight(tweetText) <= 280);
+  assert.equal(tweetText.split('\n').at(-1), shareUrl);
+
+  assert.equal(decodeResultParam('', characters, settings), null);
+  assert.equal(decodeResultParam('invalid-data', characters, settings), null);
+  assert.equal(decodeResultParam('v1.zz.0000.abc', characters, settings), null);
+  assert.equal(decodeResultParam('v1.0.0000.notexists', characters, settings), null);
 });

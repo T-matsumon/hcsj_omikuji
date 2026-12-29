@@ -169,3 +169,131 @@ export function buildTweetText(result, settings, fallbackHref) {
 export function buildXIntentUrl(tweetText) {
   return `https://twitter.com/intent/tweet?text=${encodeURIComponent(tweetText)}`;
 }
+
+const GAME8_ID_REGEX = /\/houchishoujo\/(\d+)(?:[/?#]|$)/;
+
+function encodeCharToken(ch) {
+  const match = String(ch?.url || '').match(GAME8_ID_REGEX);
+  if (match) {
+    return Number.parseInt(match[1], 10).toString(36);
+  }
+  return `i${String(ch?.id || '')}`;
+}
+
+/**
+ * おみくじ結果を短い共有クエリ文字列へエンコードする。
+ * 形式: v1.<fortuneIdx36>.<subSymbolIndices>.<charTokens>
+ */
+export function encodeResultParam(result, settings) {
+  const fortunes = settings?.fortunes || [];
+  const symbols = settings?.subFortuneSymbols || [];
+
+  const fortuneIdx = Math.max(
+    fortunes.findIndex((f) => f.id === result?.fortune?.id || f.label === result?.fortune?.label),
+    0,
+  );
+  const subDigits = (result?.subFortunes || [])
+    .map((sf) => {
+      const idx = symbols.findIndex((sym) => sym.id === sf.symbolId || sym.symbol === sf.symbol);
+      return idx >= 0 ? idx.toString(36) : '0';
+    })
+    .join('');
+  const charTokens = (result?.lineup || [])
+    .map((ch) => encodeCharToken(ch))
+    .filter(Boolean)
+    .join('-');
+
+  return `v1.${fortuneIdx.toString(36)}.${subDigits}.${charTokens}`;
+}
+
+/**
+ * 共有クエリ文字列（?r=...）からおみくじ結果を復元する。
+ * 不正形式やキャラ0件の場合は null を返す。
+ */
+export function decodeResultParam(param, characters, settings) {
+  if (typeof param !== 'string' || !param.trim()) {
+    return null;
+  }
+  const parts = param.trim().split('.');
+  if (parts.length !== 4 || parts[0] !== 'v1') {
+    return null;
+  }
+
+  const [, fortuneToken, subToken, lineupToken] = parts;
+  const fortunes = settings?.fortunes || [];
+  const subDefs = settings?.subFortunes || [];
+  const symbols = settings?.subFortuneSymbols || [];
+
+  const fortuneIdx = Number.parseInt(fortuneToken, 36);
+  if (!Number.isInteger(fortuneIdx) || fortuneIdx < 0 || fortuneIdx >= fortunes.length) {
+    return null;
+  }
+  const fortune = fortunes[fortuneIdx];
+
+  if (subToken.length === 0 && subDefs.length > 0) {
+    return null;
+  }
+  const subFortunes = subDefs.map((def, i) => {
+    const ch = subToken[i] ?? '0';
+    const symIdx = Number.parseInt(ch, 36);
+    const sym = symbols[Number.isInteger(symIdx) && symIdx >= 0 && symIdx < symbols.length ? symIdx : 0];
+    return {
+      ...def,
+      symbol: sym.symbol,
+      symbolId: sym.id,
+      symbolLabel: sym.label,
+    };
+  });
+
+  if (!lineupToken) {
+    return null;
+  }
+  const byToken = new Map();
+  const byId = new Map();
+  for (const ch of characters || []) {
+    if (!ch) continue;
+    byToken.set(encodeCharToken(ch), ch);
+    if (ch.id) {
+      byId.set(ch.id, ch);
+    }
+  }
+
+  const seenIds = new Set();
+  const lineup = [];
+  for (const rawTok of lineupToken.split('-')) {
+    if (!rawTok) continue;
+    const found = byToken.get(rawTok) || (rawTok.startsWith('i') ? byId.get(rawTok.slice(1)) : null);
+    if (found && !seenIds.has(found.id)) {
+      seenIds.add(found.id);
+      lineup.push(found);
+    }
+  }
+
+  if (lineup.length === 0) {
+    return null;
+  }
+
+  return {
+    fortune,
+    subFortunes,
+    lineup,
+    isShared: true,
+    drawnAt: null,
+  };
+}
+
+/**
+ * ベースURLに ?r=<encoded> を付与した共有用リザルトURLを生成する。
+ */
+export function buildResultShareUrl(baseUrl, result, settings) {
+  const encoded = encodeResultParam(result, settings);
+  try {
+    const parsed = new URL(baseUrl);
+    parsed.searchParams.set('r', encoded);
+    parsed.hash = '';
+    return parsed.href;
+  } catch {
+    const sep = String(baseUrl).includes('?') ? '&' : '?';
+    return `${baseUrl}${sep}r=${encodeURIComponent(encoded)}`;
+  }
+}

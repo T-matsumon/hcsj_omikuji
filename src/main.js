@@ -1,19 +1,26 @@
-import { settings } from '../config/settings.js';
-import { drawOmikuji } from './logic/lottery.js';
-import { buildTweetText, buildXIntentUrl } from './logic/share.js';
+import { settings } from '../config/settings.js?v=20261229c';
+import { drawOmikuji } from './logic/lottery.js?v=20261229c';
+import {
+  buildResultShareUrl,
+  buildTweetText,
+  buildXIntentUrl,
+  decodeResultParam,
+  encodeResultParam,
+  resolveAppUrl,
+} from './logic/share.js?v=20261229c';
 import {
   canShareImageFile,
   exportResultCardImage,
   isMobileDevice,
   triggerDownload,
-} from './logic/imageExport.js';
+} from './logic/imageExport.js?v=20261229c';
 import {
   downloadIconSvg,
   omikujiCylinderSvg,
   retryIconSvg,
   xLogoSvg,
-} from './ui/icons.js';
-import { renderResultCard } from './ui/render.js';
+} from './ui/icons.js?v=20261229c';
+import { renderResultCard } from './ui/render.js?v=20261229c';
 
 const els = {
   statusScreen: document.getElementById('status-screen'),
@@ -22,11 +29,13 @@ const els = {
   topScreen: document.getElementById('top-screen'),
   drawingScreen: document.getElementById('drawing-screen'),
   resultScreen: document.getElementById('result-screen'),
+  sharedBanner: document.getElementById('shared-banner'),
   appTitle: document.getElementById('app-title'),
   appSubtitle: document.getElementById('app-subtitle'),
   topVisual: document.getElementById('top-omikuji-visual'),
   drawingVisual: document.getElementById('drawing-omikuji-visual'),
   drawBtn: document.getElementById('draw-btn'),
+  drawOwnBtn: document.getElementById('draw-own-btn'),
   resultCard: document.getElementById('result-card'),
   shareXBtn: document.getElementById('share-x-btn'),
   shareXIcon: document.getElementById('share-x-icon'),
@@ -35,6 +44,7 @@ const els = {
   saveImageLabel: document.getElementById('save-image-label'),
   retryBtn: document.getElementById('retry-btn'),
   retryIcon: document.getElementById('retry-icon'),
+  resultActionsRow: document.querySelector('.result-actions-row'),
   imageModal: document.getElementById('image-modal'),
   modalCloseBtn: document.getElementById('modal-close-btn'),
   modalGuide: document.getElementById('modal-guide'),
@@ -112,16 +122,44 @@ function closeImageModal() {
   els.imageModal.hidden = true;
 }
 
-function updateResultView(result) {
+function syncResultUrlQuery(result) {
+  if (typeof window === 'undefined' || !window.history?.replaceState) {
+    return;
+  }
+  try {
+    const encoded = encodeResultParam(result, settings);
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.set('r', encoded);
+    nextUrl.hash = '';
+    window.history.replaceState(null, '', nextUrl.href);
+  } catch {
+    // file:// 等で replaceState が使えない環境は無視
+  }
+}
+
+function updateResultView(result, { isShared = false, syncUrl = true } = {}) {
   state.currentResult = result;
   state.lastExport = null;
 
   renderResultCard(els.resultCard, result, settings);
 
-  const tweetText = buildTweetText(result, settings);
+  // 共有リザルト閲覧モードと通常モードでバナー・ボタン表示を切り替える
+  els.sharedBanner.hidden = !isShared;
+  els.drawOwnBtn.hidden = !isShared;
+  els.retryBtn.hidden = isShared;
+  els.resultActionsRow?.classList.toggle('result-actions-row--single', isShared);
+
+  const baseAppUrl = resolveAppUrl(settings.appUrl);
+  const shareUrl = buildResultShareUrl(baseAppUrl, result, settings);
+  const tweetText = buildTweetText(result, { ...settings, appUrl: shareUrl });
   const intentUrl = buildXIntentUrl(tweetText);
   els.shareXBtn.href = intentUrl;
   els.shareXBtn.dataset.tweetText = tweetText;
+  els.shareXBtn.dataset.shareUrl = shareUrl;
+
+  if (syncUrl && !isShared) {
+    syncResultUrlQuery(result);
+  }
 }
 
 async function runDrawSequence() {
@@ -131,6 +169,7 @@ async function runDrawSequence() {
 
   state.isDrawing = true;
   els.drawBtn.disabled = true;
+  els.drawOwnBtn.disabled = true;
   els.retryBtn.disabled = true;
   closeImageModal();
 
@@ -145,10 +184,11 @@ async function runDrawSequence() {
   await new Promise((resolve) => setTimeout(resolve, waitMs));
 
   const result = drawOmikuji(state.characters, settings);
-  updateResultView(result);
+  updateResultView(result, { isShared: false, syncUrl: true });
   showScreen('result');
 
   els.drawBtn.disabled = false;
+  els.drawOwnBtn.disabled = false;
   els.retryBtn.disabled = false;
   state.isDrawing = false;
 }
@@ -169,6 +209,8 @@ async function handleSaveImage() {
       filePrefix: settings.exportImage?.filePrefix,
       fortuneLabel: state.currentResult.fortune.label,
       backgroundColor: settings.exportImage?.backgroundColor,
+      corsImageProxy: settings.exportImage?.corsImageProxy,
+      imageTimeoutMs: settings.exportImage?.imageTimeoutMs,
     });
     state.lastExport = exportData;
 
@@ -210,6 +252,18 @@ async function handleModalShare() {
   }
 }
 
+function tryRestoreSharedResult(characters) {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  const params = new URLSearchParams(window.location.search);
+  const raw = params.get('r');
+  if (!raw) {
+    return null;
+  }
+  return decodeResultParam(raw, characters, settings);
+}
+
 async function loadCharacters() {
   showStatus('副将データを読み込み中...');
   try {
@@ -223,7 +277,14 @@ async function loadCharacters() {
     }
     state.characters = data;
     hideStatus();
-    showScreen('top');
+
+    const shared = tryRestoreSharedResult(data);
+    if (shared) {
+      updateResultView(shared, { isShared: true, syncUrl: false });
+      showScreen('result');
+    } else {
+      showScreen('top');
+    }
   } catch (error) {
     console.error('characters.json の読み込みに失敗しました:', error);
     showStatus('副将データの読み込みに失敗しました。', { showReload: true });
@@ -243,6 +304,7 @@ function initStaticUi() {
 
 function bindEvents() {
   els.drawBtn.addEventListener('click', runDrawSequence);
+  els.drawOwnBtn.addEventListener('click', runDrawSequence);
   els.retryBtn.addEventListener('click', runDrawSequence);
   els.saveImageBtn.addEventListener('click', handleSaveImage);
   els.modalShareBtn.addEventListener('click', handleModalShare);

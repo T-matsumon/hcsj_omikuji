@@ -26,7 +26,7 @@
       href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./src/styles/main.css" />
+    <link rel="stylesheet" href="./src/styles/main.css?v=20261229c" />
     <script
       defer
       src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"
@@ -97,11 +97,19 @@
 
         <!-- 結果画面 -->
         <section id="result-screen" class="screen screen--result" aria-label="おみくじ結果画面" hidden>
+          <p id="shared-banner" class="shared-banner" hidden>シェアされたおみくじ結果</p>
+
           <!-- 画像化対象の結果カード -->
           <article id="result-card" class="result-card" aria-live="polite"></article>
 
           <!-- カード下部のアクションボタン -->
           <div class="result-actions">
+            <button id="draw-own-btn" type="button" class="btn btn--primary btn--own" hidden>
+              <span class="btn-ornament" aria-hidden="true"></span>
+              <span>自分もおみくじを引く</span>
+              <span class="btn-ornament" aria-hidden="true"></span>
+            </button>
+
             <a
               id="share-x-btn"
               class="btn btn--x"
@@ -163,6 +171,6 @@
       <button id="toast-action-btn" type="button" class="toast-action" hidden>画像を表示</button>
     </div>
 
-    <script type="module" src="./src/main.js"></script>
+    <script type="module" src="./src/main.js?v=20261229c"></script>
   </body>
 </html>

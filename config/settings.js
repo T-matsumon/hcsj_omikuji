@@ -147,9 +147,11 @@ export const settings = {
     ellipsisSuffix: '名 続きはリンクで',
   },
 
-  // === 画像保存ファイル名プレフィックス ===
+  // === 画像保存ファイル名プレフィックス & CORS対応プロキシ ===
   exportImage: {
     filePrefix: 'hcsj_omikuji_2027',
     backgroundColor: '#1B1214',
+    corsImageProxy: 'https://wsrv.nl/?url={url}&w=96&h=96&fit=cover&output=png',
+    imageTimeoutMs: 5000,
   },
 };

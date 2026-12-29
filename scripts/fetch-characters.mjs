@@ -83,6 +83,10 @@ function printReport(report, label = 'data/characters.json') {
   if (report.avatarViolations.length > 0) {
     console.log('  例:', report.avatarViolations.slice(0, 5));
   }
+  console.log(`コラボ混入: ${report.collabViolations?.length ?? 0} 件`);
+  if (report.collabViolations?.length > 0) {
+    console.log('  例:', report.collabViolations.slice(0, 5));
+  }
   console.log(`対象外レアリティ: ${report.invalidRarityCount} 件`);
   console.log(`不正URL（仮URL#含む）: ${report.invalidUrlCount} 件`);
   console.log(`重複URL: ${report.duplicateUrlCount} 件`);
