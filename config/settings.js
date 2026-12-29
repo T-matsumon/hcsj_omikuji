@@ -104,14 +104,16 @@ export const settings = {
   ],
 
   // === レアリティ別の排出枠（表示順・合計11人・重複なし） ===
+  // rarity には単一文字列（例 'R'）のほか、['SR', 'R'] のような複数レアリティ共有枠も指定できます。
   // キャラデータ側の該当人数が count より少ない場合は、エラーにせずある分だけ抽選します。
   raritySlots: [
     { rarity: 'EX', count: 1 },
     { rarity: 'MR', count: 4 },
     { rarity: 'UR閃', count: 2 },
-    { rarity: 'UR', count: 2 },
+    { rarity: 'UR', count: 1 },
     { rarity: 'SSR', count: 1 },
     { rarity: 'SR', count: 1 },
+    { rarity: 'R', count: 1 },
   ],
 
   // === レアリティ表示メタ情報 ===
@@ -122,6 +124,7 @@ export const settings = {
     UR: { display: 'UR', title: 'UR副将' },
     SSR: { display: 'SSR', title: 'SSR副将' },
     SR: { display: 'SR', title: 'SR副将' },
+    R: { display: 'R', title: 'R副将' },
   },
 
   // === 得票数（votes）の対数重み付け設定 ===

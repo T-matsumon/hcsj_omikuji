@@ -108,11 +108,15 @@ export function drawLineupByRarity(
       continue;
     }
 
+    const allowedRarities = Array.isArray(slot.rarity)
+      ? new Set(slot.rarity)
+      : new Set([slot.rarity]);
+
     // 該当レアリティの候補から、同一 id を除外してユニークな候補プールを作る
     const seenInPool = new Set();
     const candidates = [];
     for (const ch of characters) {
-      if (!ch || ch.rarity !== slot.rarity || !ch.id) {
+      if (!ch || !allowedRarities.has(ch.rarity) || !ch.id) {
         continue;
       }
       if (usedIds.has(ch.id) || seenInPool.has(ch.id)) {

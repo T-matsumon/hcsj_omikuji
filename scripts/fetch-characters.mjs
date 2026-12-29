@@ -86,6 +86,7 @@ function printReport(report, label = 'data/characters.json') {
   console.log(`対象外レアリティ: ${report.invalidRarityCount} 件`);
   console.log(`不正URL（仮URL#含む）: ${report.invalidUrlCount} 件`);
   console.log(`重複URL: ${report.duplicateUrlCount} 件`);
+  console.log(`画像URL欠損: ${report.missingImageCount} 件`);
   console.log(`総合判定: ${report.ok ? 'PASS' : 'FAIL'}\n`);
 }
 

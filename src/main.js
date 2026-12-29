@@ -118,7 +118,7 @@ function updateResultView(result) {
 
   renderResultCard(els.resultCard, result, settings);
 
-  const tweetText = buildTweetText(result, settings, window.location.href);
+  const tweetText = buildTweetText(result, settings);
   const intentUrl = buildXIntentUrl(tweetText);
   els.shareXBtn.href = intentUrl;
   els.shareXBtn.dataset.tweetText = tweetText;

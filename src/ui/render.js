@@ -32,6 +32,33 @@ function safeExternalUrl(rawUrl) {
 }
 
 /**
+ * 画像URLとして安全な https/http URL か検証する。
+ */
+function safeImageUrl(rawUrl) {
+  if (!rawUrl) {
+    return null;
+  }
+  try {
+    const parsed = new URL(String(rawUrl));
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.href;
+    }
+  } catch {
+    // 無効URLは null 扱い（フォールバック表示）
+  }
+  return null;
+}
+
+/**
+ * フォールバック頭文字（絵文字・記号・中黒を避け視認性の高い1文字を返す）
+ */
+function getInitialChar(name) {
+  const cleaned = String(name ?? '').trim();
+  const match = cleaned.replace(/^[^A-Za-z0-9\u3040-\u30ff\u3400-\u9fff]+/, '');
+  return [...(match || cleaned || '?')][0] || '?';
+}
+
+/**
  * 結果カード DOM を描画する。
  */
 export function renderResultCard(container, result, settings) {
@@ -57,6 +84,52 @@ export function renderResultCard(container, result, settings) {
       const meta = settings.rarityMeta?.[ch.rarity];
       const rarityLabel = meta?.display || ch.rarity;
       const url = safeExternalUrl(ch.url);
+      const imageUrl = safeImageUrl(ch.image);
+      const thumbSize = isLead ? 36 : 30;
+      const initial = getInitialChar(ch.name);
+
+      const thumbHtml = imageUrl
+        ? `
+            <span class="char-thumb-wrap" data-rarity="${escapeHtml(ch.rarity)}" data-initial="${escapeHtml(initial)}">
+              <img
+                class="char-thumb"
+                src="${escapeHtml(imageUrl)}"
+                alt=""
+                width="${thumbSize}"
+                height="${thumbSize}"
+                loading="lazy"
+                decoding="async"
+                referrerpolicy="no-referrer"
+              />
+              <span class="char-thumb-fallback" aria-hidden="true">${escapeHtml(initial)}</span>
+            </span>
+          `
+        : `
+            <span class="char-thumb-wrap is-fallback" data-rarity="${escapeHtml(ch.rarity)}" data-initial="${escapeHtml(initial)}">
+              <span class="char-thumb-fallback" aria-hidden="true">${escapeHtml(initial)}</span>
+            </span>
+          `;
+
+      if (isLead) {
+        return `
+          <li class="${itemClass}">
+            <a
+              class="char-badge"
+              href="${escapeHtml(url)}"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="${escapeHtml(rarityLabel)} ${escapeHtml(ch.name)} のGame8攻略ページを開く"
+            >
+              ${thumbHtml}
+              <span class="rarity-tag" data-rarity="${escapeHtml(ch.rarity)}">${escapeHtml(rarityLabel)}</span>
+              <span class="char-name">${escapeHtml(ch.name)}</span>
+              <span class="lead-pill">筆頭</span>
+              <span class="char-ext-icon" data-html2canvas-ignore="true" aria-hidden="true">${externalArrowSvg()}</span>
+            </a>
+          </li>
+        `;
+      }
+
       return `
         <li class="${itemClass}">
           <a
@@ -66,9 +139,13 @@ export function renderResultCard(container, result, settings) {
             rel="noopener noreferrer"
             aria-label="${escapeHtml(rarityLabel)} ${escapeHtml(ch.name)} のGame8攻略ページを開く"
           >
-            <span class="rarity-tag" data-rarity="${escapeHtml(ch.rarity)}">${escapeHtml(rarityLabel)}</span>
-            <span class="char-name">${escapeHtml(ch.name)}</span>
-            ${isLead ? '<span class="lead-pill">筆頭</span>' : ''}
+            ${thumbHtml}
+            <span class="char-meta">
+              <span class="char-meta-top">
+                <span class="rarity-tag" data-rarity="${escapeHtml(ch.rarity)}">${escapeHtml(rarityLabel)}</span>
+              </span>
+              <span class="char-name">${escapeHtml(ch.name)}</span>
+            </span>
             <span class="char-ext-icon" data-html2canvas-ignore="true" aria-hidden="true">${externalArrowSvg()}</span>
           </a>
         </li>
@@ -121,4 +198,32 @@ export function renderResultCard(container, result, settings) {
       </footer>
     </div>
   `;
+
+  // 画像読み込み失敗時（オフライン等）は頭文字フォールバック表示へ安全に切り替える
+  container.querySelectorAll('img.char-thumb').forEach((img) => {
+    const wrap = img.closest('.char-thumb-wrap');
+    if (!wrap) {
+      return;
+    }
+    const markFallback = () => {
+      wrap.classList.add('is-fallback');
+    };
+    const markLoaded = () => {
+      if (img.naturalWidth > 0) {
+        wrap.classList.remove('is-fallback');
+        wrap.classList.add('is-loaded');
+      } else {
+        markFallback();
+      }
+    };
+    img.addEventListener('error', markFallback, { once: true });
+    img.addEventListener('load', markLoaded, { once: true });
+    if (img.complete) {
+      if (img.naturalWidth > 0) {
+        markLoaded();
+      } else {
+        markFallback();
+      }
+    }
+  });
 }

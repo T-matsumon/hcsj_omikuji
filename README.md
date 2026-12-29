@@ -26,24 +26,26 @@ python3 -m http.server 4173 --bind 127.0.0.1 # ローカルプレビュー（htt
     "name": "キャラ名",
     "rarity": "MR",
     "url": "https://game8.jp/houchishoujo/XXXXXX",
+    "image": "https://img.game8.jp/XXXXXX/YYYY.webp/show",
     "votes": null
   }
 ]
 ```
 
 - `votes`: 人気投票の得票数（数値または `null`）。正の数を入れると自動で `Math.log10(votes + 10)` の対数重み付け非復元抽出が有効になります。
+- `image`: Game8 のキャラアイコンURL（取得・表示失敗時は頭文字モノグラム枠に自動フォールバック）。
 - Game8 統合一覧（`https://game8.jp/houchishoujo/208518`）から実データを取得・検証するスクリプトを用意しています:
   ```bash
   npm run fetch:characters                                  # オンライン取得・data/characters.json再生成・検証
   node scripts/fetch-characters.mjs --html saved_208518.html # 保存済みHTML / .webarchive から再生成・検証
   npm run verify:characters                                 # 現在のdata/characters.jsonを検証
   ```
-- 初期状態は動作確認用のサンプル36件です（上記コマンド実行で実データへ差し替わり、既存の `votes` は自動引き継ぎされます）。
+- 現在は `.webarchive` から抽出した実データ **477件**（EX:25 / MR:128 / UR閃:130 / UR:88 / SSR:92 / SR:12 / R:2［黄月英・張星彩］、非副将・アバター除外、全件画像URLあり）を収録しています。
 
 ### 2. 配分・URL・運勢項目・重み設定: `config/settings.js`
-- `appUrl`: 公開先URL（初期値 `''` のときは実行時の `window.location.href` を自動使用）
+- `appUrl`: 公開先URL（初期値 `''` のときは実行時のクリーンURL `origin + pathname` を自動使用）
 - `hashtag`: ポスト末尾のハッシュタグ（初期値 `'#放置占い'`）
-- `raritySlots`: レアリティごとの表示順・排出人数（初期値: EX 1 / MR 4 / UR閃 2 / UR 2 / SSR 1 / SR 1、計11人）
+- `raritySlots`: レアリティごとの表示順・排出人数（初期値: EX 1 / MR 4 / UR閃 2 / UR 1 / SSR 1 / SR 1 / R 1、計11人。`['SR', 'R']` のような共有枠指定にも対応）
 - `fortunes`: 総合運の種類・重み・一言メッセージ（「張角大吉」を外したい場合は `weight: 0` に変更）
 - `subFortunes`: 放置少女運勢の項目名・数（カード表示は `label`、Xポスト文は `shortLabel` に自動反映）
 - `voteWeight`: 対数重み付けの係数・オフセット（`logOffset: 10`, `coefficient: 1`）

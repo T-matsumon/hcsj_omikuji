@@ -84,8 +84,13 @@ export function resolveAppUrl(configuredUrl, fallbackHref) {
   if (typeof fallbackHref === 'string' && fallbackHref.trim()) {
     return fallbackHref.trim();
   }
-  if (typeof window !== 'undefined' && window.location?.href) {
-    return window.location.href;
+  if (typeof window !== 'undefined' && window.location) {
+    if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+      return `${window.location.origin}${window.location.pathname}`;
+    }
+    if (window.location.href) {
+      return window.location.href;
+    }
   }
   return 'https://example.com/';
 }

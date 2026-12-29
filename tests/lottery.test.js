@@ -55,6 +55,7 @@ test('drawLineupByRarity draws exact 11 unique characters in configured rarity o
     assert.equal(typeof ch.name, 'string');
     assert.equal(typeof ch.rarity, 'string');
     assert.equal(typeof ch.url, 'string');
+    assert.ok(ch.image === null || ch.image === undefined || typeof ch.image === 'string');
     assert.ok(ch.votes === null || typeof ch.votes === 'number');
   }
 
@@ -79,9 +80,10 @@ test('drawLineupByRarity draws exact 11 unique characters in configured rarity o
     EX: 1,
     MR: 4,
     UR閃: 2,
-    UR: 2,
+    UR: 1,
     SSR: 1,
     SR: 1,
+    R: 1,
   });
 
   // Verify rarity ordering matches settings.raritySlots
@@ -89,6 +91,16 @@ test('drawLineupByRarity draws exact 11 unique characters in configured rarity o
   for (let i = 1; i < lineup.length; i += 1) {
     assert.ok(orderMap.get(lineup[i - 1].rarity) <= orderMap.get(lineup[i].rarity));
   }
+
+  // Verify combined rarity array slot support (e.g. ['SR', 'R'])
+  const combined = drawLineupByRarity(
+    characters,
+    [{ rarity: ['SR', 'R'], count: 2 }],
+    settings.voteWeight,
+    createSeededRng(12),
+  );
+  assert.equal(combined.length, 2);
+  assert.ok(combined.every((ch) => ch.rarity === 'SR' || ch.rarity === 'R'));
 });
 
 test('drawLineupByRarity gracefully handles rarities with fewer or zero characters', () => {

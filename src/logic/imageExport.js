@@ -1,9 +1,11 @@
 /**
  * 結果カード PNG 画像化モジュール（ゼロ依存）
  *
- * 1. window.html2canvas（CDN読み込み済み）が利用可能なら結果カードDOMを直接キャプチャ
- * 2. オフライン・広告ブロッカー・サンドボックス環境等で html2canvas が使えない、
- *    またはキャプチャに失敗した場合は、同一デザインの Canvas 2D 高精細レンダラーへフォールバック
+ * 1. カード内のキャラサムネイルを CORS 安全に事前検証（timeout 1000ms）し、
+ *    成功した画像は dataURL / Image としてそのまま描画、CORS拒否・オフライン時は
+ *    頭文字モノグラムフォールバックへ切り替えることで SecurityError / 欠けを防ぐ
+ * 2. window.html2canvas（CDN読み込み済み）が利用可能なら結果カードDOMをキャプチャ
+ * 3. オフライン・失敗時は同一デザインの Canvas 2D 高精細レンダラーへフォールバック
  */
 
 const SERIF_STACK =
@@ -26,18 +28,17 @@ const SYMBOL_COLORS = {
 };
 
 const RARITY_STYLES = {
-  EX: { bg: '#231518', color: '#F5D374', border: '#C99A2E' },
-  MR: { bg: '#A91D3A', color: '#FFF9EE', border: null },
-  UR閃: { bg: '#B57214', color: '#FFFFFF', border: null },
-  UR: { bg: '#D15308', color: '#FFFFFF', border: null },
-  SSR: { bg: '#2A4B7C', color: '#FFFFFF', border: null },
-  SR: { bg: '#2D6E5D', color: '#FFFFFF', border: null },
+  EX: { bg: '#231518', color: '#F5D374', border: '#C99A2E', thumbBg: '#231518', thumbFg: '#F5D374' },
+  MR: { bg: '#A91D3A', color: '#FFF9EE', border: null, thumbBg: '#8F1A33', thumbFg: '#FFF9EE' },
+  UR閃: { bg: '#B57214', color: '#FFFFFF', border: null, thumbBg: '#9F6312', thumbFg: '#FFFFFF' },
+  UR: { bg: '#D15308', color: '#FFFFFF', border: null, thumbBg: '#B84807', thumbFg: '#FFFFFF' },
+  SSR: { bg: '#2A4B7C', color: '#FFFFFF', border: null, thumbBg: '#254370', thumbFg: '#FFFFFF' },
+  SR: { bg: '#2D6E5D', color: '#FFFFFF', border: null, thumbBg: '#266051', thumbFg: '#FFFFFF' },
+  R: { bg: '#5C6672', color: '#FFFFFF', border: null, thumbBg: '#505964', thumbFg: '#FFFFFF' },
 };
 
 /**
  * スマホ / タブレット等のモバイル環境かを判定する。
- * iOS Safari では a[download] が期待通りに動作しないケースが多いため、
- * モバイルではプレビューモーダル＋長押し保存 / Web Share API を優先する。
  */
 export function isMobileDevice() {
   if (typeof navigator === 'undefined') {
@@ -55,9 +56,6 @@ export function isMobileDevice() {
   return isIOS || isAndroid || isCoarsePointer;
 }
 
-/**
- * Webフォント読み込みをタイムアウト付きで待機する（オフライン時の長時間停止を防ぐ）。
- */
 async function waitForFontsReady(timeoutMs = 1200) {
   if (!document.fonts?.ready) {
     return;
@@ -77,6 +75,74 @@ async function waitForFontsReady(timeoutMs = 1200) {
       clearTimeout(timer);
     }
   }
+}
+
+function getInitialChar(name) {
+  const cleaned = String(name ?? '').trim();
+  const match = cleaned.replace(/^[^A-Za-z0-9\u3040-\u30ff\u3400-\u9fff]+/, '');
+  return [...(match || cleaned || '?')][0] || '?';
+}
+
+function loadSingleCorsImage(url, timeoutMs = 1000) {
+  return new Promise((resolve) => {
+    if (!url || typeof Image === 'undefined') {
+      resolve(null);
+      return;
+    }
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.referrerPolicy = 'no-referrer';
+    let settled = false;
+    const done = (val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(val);
+    };
+    const timer = setTimeout(() => done(null), timeoutMs);
+
+    img.onload = () => {
+      try {
+        if (img.naturalWidth <= 0 || img.naturalHeight <= 0) {
+          done(null);
+          return;
+        }
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        const cctx = c.getContext('2d');
+        cctx.drawImage(img, 0, 0);
+        const dataUrl = c.toDataURL('image/png');
+        done({ img, dataUrl });
+      } catch {
+        // CORS汚染などで toDataURL 不可の場合はフォールバック
+        done(null);
+      }
+    };
+    img.onerror = () => done(null);
+    img.src = url;
+  });
+}
+
+/**
+ * 結果カードに含まれるキャラ画像URLをCORS安全に事前取得する。
+ * 返却 Map の値: { img, dataUrl }（失敗したURLは含まれない）。
+ */
+async function loadCorsImageDataMap(lineup = [], timeoutMs = 1000) {
+  const uniqueUrls = [...new Set(lineup.map((ch) => ch?.image).filter(Boolean))];
+  const map = new Map();
+  if (uniqueUrls.length === 0) {
+    return map;
+  }
+  const results = await Promise.all(
+    uniqueUrls.map(async (url) => ({ url, data: await loadSingleCorsImage(url, timeoutMs) })),
+  );
+  for (const { url, data } of results) {
+    if (data) {
+      map.set(url, data);
+    }
+  }
+  return map;
 }
 
 function canvasToBlob(canvas) {
@@ -185,13 +251,49 @@ function drawStampSeal(ctx, x, y, size, text = '開運') {
   ctx.restore();
 }
 
+function drawThumb(ctx, ch, x, y, size, corsMap, rStyle, isLead) {
+  ctx.save();
+  drawRoundedRect(ctx, x, y, size, size, 6);
+  ctx.clip();
+
+  const loaded = ch?.image ? corsMap?.get(ch.image) : null;
+  if (loaded?.img) {
+    const iw = loaded.img.naturalWidth;
+    const ih = loaded.img.naturalHeight;
+    const scale = Math.max(size / iw, size / ih);
+    const dw = iw * scale;
+    const dh = ih * scale;
+    ctx.drawImage(loaded.img, x + (size - dw) / 2, y, dw, dh);
+  } else {
+    ctx.fillStyle = rStyle.thumbBg || '#7C6858';
+    ctx.fillRect(x, y, size, size);
+    ctx.fillStyle = rStyle.thumbFg || '#FFF9EE';
+    ctx.font = `800 ${isLead ? 15 : 13}px ${SERIF_STACK}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(getInitialChar(ch?.name), x + size / 2, y + size / 2 + 0.5);
+  }
+  ctx.restore();
+
+  ctx.save();
+  drawRoundedRect(ctx, x, y, size, size, 6);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = isLead ? '#C89D3C' : '#DECDA5';
+  ctx.stroke();
+  ctx.restore();
+}
+
 /**
  * html2canvas 非対応・オフライン環境向けの Canvas 2D 高精細カードレンダラー
  */
-function renderResultCardToCanvas(result, settings, { backgroundColor = '#1B1214', scale = 2 } = {}) {
+function renderResultCardToCanvas(
+  result,
+  settings,
+  { backgroundColor = '#1B1214', scale = 2, corsMap = new Map() } = {},
+) {
   const width = 390;
   const outerPad = 10;
-  const innerPadX = 12;
+  const innerPadX = 10;
   const innerTop = 12;
   const innerX = outerPad;
   const innerW = width - outerPad * 2;
@@ -204,14 +306,13 @@ function renderResultCardToCanvas(result, settings, { backgroundColor = '#1B1214
   const pairItemsCount = isOddLineup ? Math.max(lineup.length - 1, 0) : lineup.length;
   const pairRows = Math.ceil(pairItemsCount / 2);
 
-  // 高さを事前計算
   const headerH = 40;
   const bannerH = 88;
   const subH = 48;
   const lineupHeaderH = 24;
-  const leadH = isOddLineup ? 38 : 0;
-  const rowH = 34;
-  const rowGap = 6;
+  const leadH = isOddLineup ? 44 : 0;
+  const rowH = 39;
+  const rowGap = 4;
   const gridH =
     (isOddLineup ? leadH + (pairRows > 0 ? rowGap : 0) : 0) +
     pairRows * rowH +
@@ -372,32 +473,42 @@ function renderResultCardToCanvas(result, settings, { backgroundColor = '#1B1214
 
     const meta = settings?.rarityMeta?.[ch.rarity];
     const rarityLabel = meta?.display || ch.rarity || '';
-    const rStyle = RARITY_STYLES[ch.rarity] || { bg: '#3B2F31', color: '#FFFFFF', border: null };
+    const rStyle = RARITY_STYLES[ch.rarity] || {
+      bg: '#3B2F31',
+      color: '#FFFFFF',
+      border: null,
+      thumbBg: '#505964',
+      thumbFg: '#FFFFFF',
+    };
 
-    const tagW = 36;
-    const tagH = 19;
-    const tagX = bx + (isLead ? 9 : 7);
-    const tagY = by + (bh - tagH) / 2;
-    drawRoundedRect(ctx, tagX, tagY, tagW, tagH, 4);
-    ctx.fillStyle = rStyle.bg;
-    ctx.fill();
-    if (rStyle.border) {
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = rStyle.border;
-      ctx.stroke();
-    }
+    const thumbSize = isLead ? 36 : 30;
+    const padX = isLead ? 8 : 5;
+    const thumbX = bx + padX;
+    const thumbY = by + (bh - thumbSize) / 2;
+    drawThumb(ctx, ch, thumbX, thumbY, thumbSize, corsMap, rStyle, isLead);
 
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = rStyle.color;
-    ctx.font = `700 9.5px ${SANS_STACK}`;
-    ctx.fillText(rarityLabel, tagX + tagW / 2, tagY + tagH / 2 + 0.5);
-
-    let nameMaxW = bw - (tagX - bx) - tagW - 14;
     if (isLead) {
+      const tagW = 32;
+      const tagH = 19;
+      const tagX = thumbX + thumbSize + 7;
+      const tagY = by + (bh - tagH) / 2;
+      drawRoundedRect(ctx, tagX, tagY, tagW, tagH, 4);
+      ctx.fillStyle = rStyle.bg;
+      ctx.fill();
+      if (rStyle.border) {
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = rStyle.border;
+        ctx.stroke();
+      }
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = rStyle.color;
+      ctx.font = `700 9.5px ${SANS_STACK}`;
+      ctx.fillText(rarityLabel, tagX + tagW / 2, tagY + tagH / 2 + 0.5);
+
       const leadPillW = 32;
       const leadPillH = 17;
-      const leadPillX = bx + bw - leadPillW - 9;
+      const leadPillX = bx + bw - leadPillW - 8;
       const leadPillY = by + (bh - leadPillH) / 2;
       drawRoundedRect(ctx, leadPillX, leadPillY, leadPillW, leadPillH, 4);
       ctx.fillStyle = '#F6E4B4';
@@ -405,14 +516,42 @@ function renderResultCardToCanvas(result, settings, { backgroundColor = '#1B1214
       ctx.fillStyle = '#7C5611';
       ctx.font = `700 9px ${SANS_STACK}`;
       ctx.fillText('筆頭', leadPillX + leadPillW / 2, leadPillY + leadPillH / 2 + 0.5);
-      nameMaxW -= leadPillW + 8;
+
+      const nameX = tagX + tagW + 7;
+      const nameMaxW = leadPillX - nameX - 6;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#1F1718';
+      ctx.font = `800 14px ${SERIF_STACK}`;
+      ctx.fillText(fitText(ctx, ch.name || '', nameMaxW), nameX, by + bh / 2 + 0.5);
+      return;
     }
 
-    ctx.textAlign = 'left';
+    // 2列バッジ（上段: レアリティタグ、下段: キャラ名）
+    const metaX = thumbX + thumbSize + 6;
+    const metaW = bw - (metaX - bx) - 6;
+    ctx.font = `700 8.5px ${SANS_STACK}`;
+    const tagWidth = Math.max(28, ctx.measureText(rarityLabel).width + 8);
+    const tagH = 14;
+    const tagY = by + 5;
+    drawRoundedRect(ctx, metaX, tagY, tagWidth, tagH, 3);
+    ctx.fillStyle = rStyle.bg;
+    ctx.fill();
+    if (rStyle.border) {
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = rStyle.border;
+      ctx.stroke();
+    }
+    ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    ctx.fillStyle = rStyle.color;
+    ctx.fillText(rarityLabel, metaX + tagWidth / 2, tagY + tagH / 2 + 0.5);
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
     ctx.fillStyle = '#1F1718';
-    ctx.font = isLead ? `800 14px ${SERIF_STACK}` : `700 12px ${SANS_STACK}`;
-    ctx.fillText(fitText(ctx, ch.name || '', nameMaxW), tagX + tagW + 7, by + bh / 2 + 0.5);
+    ctx.font = `700 11.5px ${SANS_STACK}`;
+    ctx.fillText(fitText(ctx, ch.name || '', metaW), metaX, tagY + tagH + 2);
   };
 
   let startIdx = 0;
@@ -422,7 +561,7 @@ function renderResultCardToCanvas(result, settings, { backgroundColor = '#1B1214
     startIdx = 1;
   }
 
-  const colGap = 6;
+  const colGap = 4;
   const colW = (contentW - colGap) / 2;
   for (let i = startIdx; i < lineup.length; i += 1) {
     const localIdx = i - startIdx;
@@ -468,6 +607,7 @@ export async function exportResultCardImage(element, options = {}) {
   } = options;
 
   await waitForFontsReady(1200);
+  const corsMap = await loadCorsImageDataMap(result?.lineup || [], 1000);
 
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 2 : 2;
   const scale = Math.min(Math.max(dpr, 2), 3);
@@ -486,6 +626,22 @@ export async function exportResultCardImage(element, options = {}) {
         scrollX: 0,
         scrollY: -window.scrollY,
         ignoreElements: (el) => el.hasAttribute?.('data-html2canvas-ignore'),
+        onclone: (clonedDoc) => {
+          clonedDoc.querySelectorAll('img.char-thumb').forEach((imgEl) => {
+            const rawSrc = imgEl.getAttribute('src') || '';
+            const loaded = corsMap.get(rawSrc);
+            const wrap = imgEl.closest('.char-thumb-wrap');
+            if (loaded?.dataUrl) {
+              imgEl.setAttribute('src', loaded.dataUrl);
+              if (wrap) {
+                wrap.classList.remove('is-fallback');
+              }
+            } else if (wrap) {
+              wrap.classList.add('is-fallback');
+              imgEl.remove();
+            }
+          });
+        },
       });
     } catch (error) {
       console.warn('html2canvas でのキャプチャに失敗したため、Canvas 2D フォールバックを使用します:', error);
@@ -498,7 +654,7 @@ export async function exportResultCardImage(element, options = {}) {
       throw new Error('画像生成エンジンを利用できませんでした。');
     }
     engine = 'canvas-fallback';
-    canvas = renderResultCardToCanvas(result, settings, { backgroundColor, scale });
+    canvas = renderResultCardToCanvas(result, settings, { backgroundColor, scale, corsMap });
   }
 
   const dataUrl = canvas.toDataURL('image/png');

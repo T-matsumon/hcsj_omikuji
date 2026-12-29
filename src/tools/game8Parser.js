@@ -9,7 +9,7 @@
  * - MR聖 / MR(聖) / MR・聖 は "MR" に正規化、UR・閃 は "UR閃" に正規化
  */
 
-export const ALLOWED_RARITIES = ['EX', 'MR', 'UR閃', 'UR', 'SSR', 'SR'];
+export const ALLOWED_RARITIES = ['EX', 'MR', 'UR閃', 'UR', 'SSR', 'SR', 'R'];
 
 const RARITY_ORDER = new Map(ALLOWED_RARITIES.map((r, idx) => [r, idx]));
 
@@ -22,6 +22,8 @@ export const SPOT_CHECKS = [
   { name: '曹操', expectedRarity: 'UR' },
   { name: '孫尚香', expectedRarity: 'SR' },
   { name: '甄姫', expectedRarity: 'SR' },
+  { name: '黄月英', expectedRarity: 'R' },
+  { name: '張星彩', expectedRarity: 'R' },
 ];
 
 const NAMED_ENTITIES = {
@@ -249,6 +251,7 @@ export function extractTables(html) {
           type: tagName,
           rawText: '',
           links: [],
+          images: [],
           currentLink: null,
         };
       } else if (isClosing && table.currentCell && table.currentRow) {
@@ -264,6 +267,17 @@ export function extractTables(html) {
 
     if (tagName === 'br') {
       appendText(' ');
+      continue;
+    }
+
+    if (tagName === 'img' && !isClosing) {
+      const attrs = parseAttributes(rawAttrs);
+      const dataSrc = (attrs['data-src'] || '').trim();
+      const src = (attrs.src || '').trim();
+      const candidate = dataSrc || (src && !src.startsWith('data:') ? src : '');
+      if (candidate) {
+        table.currentCell.images.push(candidate);
+      }
       continue;
     }
 
@@ -320,6 +334,7 @@ function finalizeCell(cell, row) {
     type: cell.type,
     text: normalizeWhitespace(cell.rawText),
     links: cell.links,
+    images: cell.images,
   });
 }
 
@@ -401,10 +416,38 @@ function extractNameAndUrlFromCell(cell, baseUrl) {
   return null;
 }
 
+function resolveImageUrl(rawSrc, baseUrl) {
+  if (!rawSrc || String(rawSrc).startsWith('data:')) {
+    return null;
+  }
+  try {
+    const parsed = new URL(rawSrc, baseUrl);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.href;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function extractImageFromCell(cell, baseUrl) {
+  if (!cell || !Array.isArray(cell.images)) {
+    return null;
+  }
+  for (const raw of cell.images) {
+    const resolved = resolveImageUrl(raw, baseUrl);
+    if (resolved) {
+      return resolved;
+    }
+  }
+  return null;
+}
+
 /**
- * 抽出された1行（name, url, rawRarity）に対してフィルタ・正規化を行う。
+ * 抽出された1行（name, url, rawRarity, image）に対してフィルタ・正規化を行う。
  */
-export function normalizeAndFilterRow(name, url, rawRarity) {
+export function normalizeAndFilterRow(name, url, rawRarity, image = null) {
   const cleanName = normalizeWhitespace(name);
   const rawRarityText = normalizeWhitespace(rawRarity);
 
@@ -426,6 +469,7 @@ export function normalizeAndFilterRow(name, url, rawRarity) {
       name: cleanName,
       rarity: normalizedRarity,
       url,
+      image: image || null,
       rawRarity: rawRarityText,
     },
     reason: null,
@@ -478,11 +522,12 @@ export function parseUnifiedTable(html, baseUrl = 'https://game8.jp/houchishoujo
   }
 
   const { rows, headerRowIndex, columnIndices } = matches[0];
-  const [nameCol, rarityCol] = columnIndices;
+  const [nameCol, rarityCol, jobCol] = columnIndices;
   const stats = {
     rawRows: 0,
     excludedAvatarRarity: 0,
     excludedAvatarName: 0,
+    excludedNonCombatant: 0,
     excludedRarity: 0,
     excludedDuplicateUrl: 0,
     excludedMissing: 0,
@@ -496,24 +541,31 @@ export function parseUnifiedTable(html, baseUrl = 'https://game8.jp/houchishoujo
     if (!cells.some((c) => c.type === 'td')) {
       continue;
     }
-    if (cells.length <= Math.max(nameCol, rarityCol)) {
+    if (cells.length <= Math.max(nameCol, rarityCol, jobCol)) {
       continue;
     }
     stats.rawRows += 1;
 
     const extracted = extractNameAndUrlFromCell(cells[nameCol], baseUrl);
     const rawRarity = cells[rarityCol].text;
+    const rawJob = normalizeWhitespace(cells[jobCol].text);
+    const image = extractImageFromCell(cells[nameCol], baseUrl);
     if (!extracted) {
       stats.excludedMissing += 1;
       continue;
     }
 
-    const { entry, reason } = normalizeAndFilterRow(extracted.name, extracted.url, rawRarity);
+    const { entry, reason } = normalizeAndFilterRow(extracted.name, extracted.url, rawRarity, image);
     if (!entry) {
       if (reason === 'avatar_rarity') stats.excludedAvatarRarity += 1;
       else if (reason === 'avatar_name') stats.excludedAvatarName += 1;
       else if (reason === 'excluded_rarity') stats.excludedRarity += 1;
       else stats.excludedMissing += 1;
+      continue;
+    }
+
+    if (rawJob === '-') {
+      stats.excludedNonCombatant += 1;
       continue;
     }
 
@@ -559,10 +611,11 @@ export function parseRarityTable(html, targetRarity, baseUrl) {
   }
 
   const { rows, headerRowIndex, columnIndices } = matches[0];
-  const [nameCol] = columnIndices;
+  const [nameCol, jobCol] = columnIndices;
   const stats = {
     rawRows: 0,
     excludedAvatarName: 0,
+    excludedNonCombatant: 0,
     excludedDuplicateUrl: 0,
     excludedMissing: 0,
   };
@@ -572,18 +625,24 @@ export function parseRarityTable(html, targetRarity, baseUrl) {
 
   for (let i = headerRowIndex + 1; i < rows.length; i += 1) {
     const cells = rows[i].cells;
-    if (!cells.some((c) => c.type === 'td') || cells.length <= nameCol) {
+    if (!cells.some((c) => c.type === 'td') || cells.length <= Math.max(nameCol, jobCol)) {
       continue;
     }
     stats.rawRows += 1;
 
     const extracted = extractNameAndUrlFromCell(cells[nameCol], baseUrl);
+    const rawJob = normalizeWhitespace(cells[jobCol].text);
+    const image = extractImageFromCell(cells[nameCol], baseUrl);
     if (!extracted) {
       stats.excludedMissing += 1;
       continue;
     }
     if (isAvatarName(extracted.name) || extracted.name.includes('アバター')) {
       stats.excludedAvatarName += 1;
+      continue;
+    }
+    if (rawJob === '-') {
+      stats.excludedNonCombatant += 1;
       continue;
     }
     if (seenUrls.has(extracted.url)) {
@@ -595,6 +654,7 @@ export function parseRarityTable(html, targetRarity, baseUrl) {
       name: extracted.name,
       rarity: normalizedTarget,
       url: extracted.url,
+      image: image || null,
       rawRarity: normalizedTarget,
     });
   }
@@ -658,6 +718,7 @@ export function finalizeCharacters(rawEntries, existingCharacters = []) {
       name: item.name,
       rarity: item.rarity,
       url: item.url,
+      image: item.image || null,
       votes: inheritedVotes,
     };
   });
@@ -672,6 +733,7 @@ export function verifyCharacters(characters) {
   let invalidRarityCount = 0;
   let invalidUrlCount = 0;
   let duplicateUrlCount = 0;
+  let missingImageCount = 0;
 
   const seenUrls = new Set();
   const byName = new Map();
@@ -700,6 +762,10 @@ export function verifyCharacters(characters) {
       duplicateUrlCount += 1;
     } else {
       seenUrls.add(validUrl);
+    }
+
+    if (!resolveImageUrl(ch.image, 'https://game8.jp/houchishoujo/208518')) {
+      missingImageCount += 1;
     }
 
     if (!byName.has(name)) {
@@ -738,5 +804,6 @@ export function verifyCharacters(characters) {
     invalidRarityCount,
     invalidUrlCount,
     duplicateUrlCount,
+    missingImageCount,
   };
 }

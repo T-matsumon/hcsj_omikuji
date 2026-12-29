@@ -703,9 +703,9 @@ body {
 .char-badge {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   width: 100%;
-  min-height: 33px;
+  min-height: 39px;
   padding: 4px 5px;
   background-color: #fffdf8;
   color: var(--ink-text);
@@ -729,27 +729,113 @@ body {
 .lineup-item--lead .char-badge {
   background-color: #fff8ea;
   border: 1.5px solid var(--gold-main);
-  min-height: 36px;
-  padding: 5px 10px;
-  gap: 6px;
+  min-height: 44px;
+  padding: 4px 8px;
+  gap: 7px;
+}
+
+/* キャラサムネイル枠 & フォールバック頭文字 */
+.char-thumb-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 1px solid var(--paper-line);
+  background-color: #efe5d1;
+}
+
+.lineup-item--lead .char-thumb-wrap {
+  width: 36px;
+  height: 36px;
+  border-color: var(--gold-main);
+}
+
+.char-thumb {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.char-thumb-fallback {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-family: var(--font-serif);
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1;
+  color: #fff9ee;
+  background-color: #7c6858;
+}
+
+.lineup-item--lead .char-thumb-fallback {
+  font-size: 0.94rem;
+}
+
+.char-thumb-wrap[data-rarity='EX'] .char-thumb-fallback { background-color: #231518; color: #f5d374; }
+.char-thumb-wrap[data-rarity='MR'] .char-thumb-fallback { background-color: #8f1a33; color: #fff9ee; }
+.char-thumb-wrap[data-rarity='UR閃'] .char-thumb-fallback { background-color: #9f6312; color: #ffffff; }
+.char-thumb-wrap[data-rarity='UR'] .char-thumb-fallback { background-color: #b84807; color: #ffffff; }
+.char-thumb-wrap[data-rarity='SSR'] .char-thumb-fallback { background-color: #254370; color: #ffffff; }
+.char-thumb-wrap[data-rarity='SR'] .char-thumb-fallback { background-color: #266051; color: #ffffff; }
+.char-thumb-wrap[data-rarity='R'] .char-thumb-fallback { background-color: #505964; color: #ffffff; }
+
+.char-thumb-wrap.is-fallback .char-thumb {
+  display: none;
+}
+
+.char-thumb-wrap.is-fallback .char-thumb-fallback {
+  display: flex;
+}
+
+.char-meta {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+}
+
+.char-meta-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
 }
 
 .rarity-tag {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 30px;
-  height: 19px;
-  padding: 0 3px;
-  border-radius: 4px;
-  font-size: 0.58rem;
+  min-width: 28px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 0.54rem;
   font-weight: 700;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.02em;
   flex-shrink: 0;
   line-height: 1;
 }
 
-/* レアリティ色分け（EX / MR / UR閃 / UR / SSR / SR） */
+.lineup-item--lead .rarity-tag {
+  min-width: 30px;
+  height: 19px;
+  font-size: 0.6rem;
+  border-radius: 4px;
+}
+
+/* レアリティ色分け（EX / MR / UR閃 / UR / SSR / SR / R） */
 .rarity-tag[data-rarity='EX'] {
   background-color: #231518;
   color: #f5d374;
@@ -775,13 +861,18 @@ body {
   background-color: #2d6e5d;
   color: #ffffff;
 }
+.rarity-tag[data-rarity='R'] {
+  background-color: #5c6672;
+  color: #ffffff;
+}
 
 .char-name {
   flex: 1;
   min-width: 0;
   font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
   color: var(--ink-text);
   white-space: nowrap;
   overflow: hidden;
