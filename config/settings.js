@@ -12,7 +12,7 @@ export const settings = {
   // === 基本情報 ===
   year: 2027,
   appTitle: '2027 放置少女おみくじ',
-  appSubtitle: '今年あなたを導く開運陣営 十一副将を占う',
+  appSubtitle: '今年あなたを導く開運副将を占う',
   dataPath: './data/characters.json',
 
   // === 公開URL・Xシェア設定 ===
@@ -110,10 +110,9 @@ export const settings = {
     { rarity: 'EX', count: 1 },
     { rarity: 'MR', count: 4 },
     { rarity: 'UR閃', count: 2 },
-    { rarity: 'UR', count: 1 },
+    { rarity: 'UR', count: 2 },
     { rarity: 'SSR', count: 1 },
-    { rarity: 'SR', count: 1 },
-    { rarity: 'R', count: 1 },
+    { rarity: ['SR', 'R'], count: 1 },
   ],
 
   // === レアリティ表示メタ情報 ===
@@ -142,7 +141,7 @@ export const settings = {
   share: {
     maxWeight: 280,
     urlWeight: 23,
-    lineupPrefix: '開運陣営：',
+    lineupPrefix: '開運副将：',
     separator: '・',
     ellipsisPrefix: '…ほか',
     ellipsisSuffix: '名 続きはリンクで',

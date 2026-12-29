@@ -67,7 +67,7 @@ test('buildTweetText includes exact format and all 11 names when within 280 weig
   assert.equal(lines.length, 5);
   assert.equal(lines[0], '【2027放置少女おみくじ】大吉！');
   assert.equal(lines[1], '願い返し◎ 同盟〇 ガチャ◎ 育成〇');
-  assert.equal(lines[2], `開運陣営：${names.join('・')}`);
+  assert.equal(lines[2], `開運副将：${names.join('・')}`);
   assert.equal(lines[3], '#放置占い');
   assert.equal(lines[4], 'https://example.com/');
   assert.ok(countXWeight(text) <= 280);
@@ -97,7 +97,7 @@ test('buildTweetText auto-truncates long 11-name lineup to maximum fit within 28
   const kept = longNames.length - omitted;
   assert.ok(kept >= 1 && kept < 11);
 
-  const nextCandidateLine3 = `開運陣営：${longNames.slice(0, kept + 1).join('・')}${
+  const nextCandidateLine3 = `開運副将：${longNames.slice(0, kept + 1).join('・')}${
     kept + 1 === longNames.length ? '' : `…ほか${longNames.length - (kept + 1)}名 続きはリンクで`
   }`;
   const nextCandidate = [lines[0], lines[1], nextCandidateLine3, lines[3], lines[4]].join('\n');

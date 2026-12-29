@@ -182,9 +182,9 @@ export function renderResultCard(container, result, settings) {
         ${subFortuneHtml}
       </div>
 
-      <section class="lineup-section" aria-label="${escapeHtml(year)}年の開運陣営">
+      <section class="lineup-section" aria-label="${escapeHtml(year)}年の開運副将">
         <div class="lineup-header">
-          <h3 class="lineup-title">${escapeHtml(year)}年の開運陣営</h3>
+          <h3 class="lineup-title">${escapeHtml(year)}年の開運副将</h3>
           <span class="lineup-count">おすすめ副将 ${lineup.length}人</span>
         </div>
         <ul class="lineup-grid">

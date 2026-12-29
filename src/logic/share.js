@@ -103,7 +103,7 @@ export function buildTweetText(result, settings, fallbackHref) {
   const shareCfg = settings?.share || {};
   const maxWeight = Number.isFinite(shareCfg.maxWeight) ? shareCfg.maxWeight : 280;
   const urlWeight = Number.isFinite(shareCfg.urlWeight) ? shareCfg.urlWeight : 23;
-  const lineupPrefix = shareCfg.lineupPrefix ?? '開運陣営：';
+  const lineupPrefix = shareCfg.lineupPrefix ?? '開運副将：';
   const separator = shareCfg.separator ?? '・';
   const ellipsisPrefix = shareCfg.ellipsisPrefix ?? '…ほか';
   const ellipsisSuffix = shareCfg.ellipsisSuffix ?? '名 続きはリンクで';

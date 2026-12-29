@@ -29,13 +29,24 @@ const SYMBOL_COLORS = {
 
 const RARITY_STYLES = {
   EX: { bg: '#231518', color: '#F5D374', border: '#C99A2E', thumbBg: '#231518', thumbFg: '#F5D374' },
-  MR: { bg: '#A91D3A', color: '#FFF9EE', border: null, thumbBg: '#8F1A33', thumbFg: '#FFF9EE' },
-  UR閃: { bg: '#B57214', color: '#FFFFFF', border: null, thumbBg: '#9F6312', thumbFg: '#FFFFFF' },
-  UR: { bg: '#D15308', color: '#FFFFFF', border: null, thumbBg: '#B84807', thumbFg: '#FFFFFF' },
-  SSR: { bg: '#2A4B7C', color: '#FFFFFF', border: null, thumbBg: '#254370', thumbFg: '#FFFFFF' },
-  SR: { bg: '#2D6E5D', color: '#FFFFFF', border: null, thumbBg: '#266051', thumbFg: '#FFFFFF' },
-  R: { bg: '#5C6672', color: '#FFFFFF', border: null, thumbBg: '#505964', thumbFg: '#FFFFFF' },
+  MR: { bg: '#9B1438', color: '#FFF9EE', border: '#D4AB4A', thumbBg: '#8B1232', thumbFg: '#FFF9EE' },
+  UR閃: { bg: '#E53935', color: '#FFFFFF', border: null, thumbBg: '#E53935', thumbFg: '#FFFFFF', rainbow: true },
+  UR: { bg: '#DC2626', color: '#FFFFFF', border: null, thumbBg: '#C81E1E', thumbFg: '#FFFFFF' },
+  SSR: { bg: '#F2C21A', color: '#2A1D06', border: '#C6930A', thumbBg: '#EAB308', thumbFg: '#2A1D06' },
+  SR: { bg: '#7A35B8', color: '#FFFFFF', border: null, thumbBg: '#6C2BA8', thumbFg: '#FFFFFF' },
+  R: { bg: '#56C2F0', color: '#0B2E45', border: '#2B9ED2', thumbBg: '#56C2F0', thumbFg: '#0B2E45' },
 };
+
+function createRainbowGradient(ctx, x, y, w, h) {
+  const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+  grad.addColorStop(0.0, '#E53935');
+  grad.addColorStop(0.22, '#FB8C00');
+  grad.addColorStop(0.42, '#EAB308');
+  grad.addColorStop(0.62, '#22C55E');
+  grad.addColorStop(0.8, '#2563EB');
+  grad.addColorStop(1.0, '#9333EA');
+  return grad;
+}
 
 /**
  * スマホ / タブレット等のモバイル環境かを判定する。
@@ -265,13 +276,23 @@ function drawThumb(ctx, ch, x, y, size, corsMap, rStyle, isLead) {
     const dh = ih * scale;
     ctx.drawImage(loaded.img, x + (size - dw) / 2, y, dw, dh);
   } else {
-    ctx.fillStyle = rStyle.thumbBg || '#7C6858';
+    ctx.fillStyle = rStyle.rainbow
+      ? createRainbowGradient(ctx, x, y, size, size)
+      : rStyle.thumbBg || '#7C6858';
     ctx.fillRect(x, y, size, size);
     ctx.fillStyle = rStyle.thumbFg || '#FFF9EE';
     ctx.font = `800 ${isLead ? 15 : 13}px ${SERIF_STACK}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    if (rStyle.rainbow) {
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      ctx.shadowBlur = 2;
+      ctx.shadowOffsetY = 1;
+    }
     ctx.fillText(getInitialChar(ch?.name), x + size / 2, y + size / 2 + 0.5);
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
   }
   ctx.restore();
 
@@ -430,7 +451,7 @@ function renderResultCardToCanvas(
     ctx.fillText(String(item.symbol || ''), sx + subCellW / 2, y + 23);
   });
 
-  // 3. 開運陣営（おすすめ副将）
+  // 3. 開運副将（おすすめ副将）
   y += subH + 11;
   ctx.save();
   ctx.setLineDash([4, 3]);
@@ -446,7 +467,7 @@ function renderResultCardToCanvas(
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#1F1718';
   ctx.font = `800 13px ${SERIF_STACK}`;
-  ctx.fillText(`${year}年の開運陣営`, contentX, y + 10);
+  ctx.fillText(`${year}年の開運副将`, contentX, y + 10);
 
   const countLabel = `おすすめ副将 ${lineup.length}人`;
   ctx.font = `700 10px ${SANS_STACK}`;
@@ -493,7 +514,9 @@ function renderResultCardToCanvas(
       const tagX = thumbX + thumbSize + 7;
       const tagY = by + (bh - tagH) / 2;
       drawRoundedRect(ctx, tagX, tagY, tagW, tagH, 4);
-      ctx.fillStyle = rStyle.bg;
+      ctx.fillStyle = rStyle.rainbow
+        ? createRainbowGradient(ctx, tagX, tagY, tagW, tagH)
+        : rStyle.bg;
       ctx.fill();
       if (rStyle.border) {
         ctx.lineWidth = 1;
@@ -504,7 +527,15 @@ function renderResultCardToCanvas(
       ctx.textBaseline = 'middle';
       ctx.fillStyle = rStyle.color;
       ctx.font = `700 9.5px ${SANS_STACK}`;
+      if (rStyle.rainbow) {
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+        ctx.shadowBlur = 2;
+        ctx.shadowOffsetY = 1;
+      }
       ctx.fillText(rarityLabel, tagX + tagW / 2, tagY + tagH / 2 + 0.5);
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
 
       const leadPillW = 32;
       const leadPillH = 17;
@@ -535,7 +566,9 @@ function renderResultCardToCanvas(
     const tagH = 14;
     const tagY = by + 5;
     drawRoundedRect(ctx, metaX, tagY, tagWidth, tagH, 3);
-    ctx.fillStyle = rStyle.bg;
+    ctx.fillStyle = rStyle.rainbow
+      ? createRainbowGradient(ctx, metaX, tagY, tagWidth, tagH)
+      : rStyle.bg;
     ctx.fill();
     if (rStyle.border) {
       ctx.lineWidth = 1;
@@ -545,7 +578,15 @@ function renderResultCardToCanvas(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = rStyle.color;
+    if (rStyle.rainbow) {
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      ctx.shadowBlur = 2;
+      ctx.shadowOffsetY = 1;
+    }
     ctx.fillText(rarityLabel, metaX + tagWidth / 2, tagY + tagH / 2 + 0.5);
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';

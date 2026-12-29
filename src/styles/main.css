@@ -653,7 +653,7 @@ body {
   color: #3f4f63;
 }
 
-/* 3. 2027年の開運陣営（おすすめ副将 11人） */
+/* 3. 2027年の開運副将（おすすめ副将 11人） */
 .lineup-section {
   border-top: 1px dashed var(--gold-main);
   padding-top: 7px;
@@ -782,12 +782,16 @@ body {
 }
 
 .char-thumb-wrap[data-rarity='EX'] .char-thumb-fallback { background-color: #231518; color: #f5d374; }
-.char-thumb-wrap[data-rarity='MR'] .char-thumb-fallback { background-color: #8f1a33; color: #fff9ee; }
-.char-thumb-wrap[data-rarity='UR閃'] .char-thumb-fallback { background-color: #9f6312; color: #ffffff; }
-.char-thumb-wrap[data-rarity='UR'] .char-thumb-fallback { background-color: #b84807; color: #ffffff; }
-.char-thumb-wrap[data-rarity='SSR'] .char-thumb-fallback { background-color: #254370; color: #ffffff; }
-.char-thumb-wrap[data-rarity='SR'] .char-thumb-fallback { background-color: #266051; color: #ffffff; }
-.char-thumb-wrap[data-rarity='R'] .char-thumb-fallback { background-color: #505964; color: #ffffff; }
+.char-thumb-wrap[data-rarity='MR'] .char-thumb-fallback { background-color: #8b1232; color: #fff9ee; }
+.char-thumb-wrap[data-rarity='UR閃'] .char-thumb-fallback {
+  background: linear-gradient(135deg, #e53935 0%, #fb8c00 22%, #eab308 42%, #22c55e 62%, #2563eb 80%, #9333ea 100%);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+.char-thumb-wrap[data-rarity='UR'] .char-thumb-fallback { background-color: #c81e1e; color: #ffffff; }
+.char-thumb-wrap[data-rarity='SSR'] .char-thumb-fallback { background-color: #eab308; color: #2a1d06; }
+.char-thumb-wrap[data-rarity='SR'] .char-thumb-fallback { background-color: #6c2ba8; color: #ffffff; }
+.char-thumb-wrap[data-rarity='R'] .char-thumb-fallback { background-color: #56c2f0; color: #0b2e45; }
 
 .char-thumb-wrap.is-fallback .char-thumb {
   display: none;
@@ -842,28 +846,32 @@ body {
   border: 1px solid #c99a2e;
 }
 .rarity-tag[data-rarity='MR'] {
-  background-color: #a91d3a;
+  background-color: #9b1438;
   color: #fff9ee;
+  border: 1px solid #d4ab4a;
 }
 .rarity-tag[data-rarity='UR閃'] {
-  background-color: #b57214;
+  background: linear-gradient(135deg, #e53935 0%, #fb8c00 22%, #eab308 42%, #22c55e 62%, #2563eb 80%, #9333ea 100%);
   color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
 }
 .rarity-tag[data-rarity='UR'] {
-  background-color: #d15308;
+  background-color: #dc2626;
   color: #ffffff;
 }
 .rarity-tag[data-rarity='SSR'] {
-  background-color: #2a4b7c;
-  color: #ffffff;
+  background-color: #f2c21a;
+  color: #2a1d06;
+  border: 1px solid #c6930a;
 }
 .rarity-tag[data-rarity='SR'] {
-  background-color: #2d6e5d;
+  background-color: #7a35b8;
   color: #ffffff;
 }
 .rarity-tag[data-rarity='R'] {
-  background-color: #5c6672;
-  color: #ffffff;
+  background-color: #56c2f0;
+  color: #0b2e45;
+  border: 1px solid #2b9ed2;
 }
 
 .char-name {

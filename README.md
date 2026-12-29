@@ -45,7 +45,7 @@ python3 -m http.server 4173 --bind 127.0.0.1 # ローカルプレビュー（htt
 ### 2. 配分・URL・運勢項目・重み設定: `config/settings.js`
 - `appUrl`: 公開先URL（初期値 `''` のときは実行時のクリーンURL `origin + pathname` を自動使用）
 - `hashtag`: ポスト末尾のハッシュタグ（初期値 `'#放置占い'`）
-- `raritySlots`: レアリティごとの表示順・排出人数（初期値: EX 1 / MR 4 / UR閃 2 / UR 1 / SSR 1 / SR 1 / R 1、計11人。`['SR', 'R']` のような共有枠指定にも対応）
+- `raritySlots`: レアリティごとの表示順・排出人数（初期値: EX 1 / MR 4 / UR閃 2 / UR 2 / SSR 1 / SR・R共有 1、計11人）
 - `fortunes`: 総合運の種類・重み・一言メッセージ（「張角大吉」を外したい場合は `weight: 0` に変更）
 - `subFortunes`: 放置少女運勢の項目名・数（カード表示は `label`、Xポスト文は `shortLabel` に自動反映）
 - `voteWeight`: 対数重み付けの係数・オフセット（`logOffset: 10`, `coefficient: 1`）

@@ -76,31 +76,38 @@ test('drawLineupByRarity draws exact 11 unique characters in configured rarity o
     acc[ch.rarity] = (acc[ch.rarity] || 0) + 1;
     return acc;
   }, {});
-  assert.deepEqual(counts, {
-    EX: 1,
-    MR: 4,
-    UR閃: 2,
-    UR: 1,
-    SSR: 1,
-    SR: 1,
-    R: 1,
-  });
+  assert.equal(counts.EX, 1);
+  assert.equal(counts.MR, 4);
+  assert.equal(counts['UR閃'], 2);
+  assert.equal(counts.UR, 2);
+  assert.equal(counts.SSR, 1);
+  assert.equal((counts.SR || 0) + (counts.R || 0), 1);
 
-  // Verify rarity ordering matches settings.raritySlots
-  const orderMap = new Map(settings.raritySlots.map((s, i) => [s.rarity, i]));
+  // Verify rarity ordering matches settings.raritySlots (including shared array slots)
+  const orderMap = new Map();
+  settings.raritySlots.forEach((s, i) => {
+    const keys = Array.isArray(s.rarity) ? s.rarity : [s.rarity];
+    for (const key of keys) {
+      orderMap.set(key, i);
+    }
+  });
   for (let i = 1; i < lineup.length; i += 1) {
     assert.ok(orderMap.get(lineup[i - 1].rarity) <= orderMap.get(lineup[i].rarity));
   }
 
-  // Verify combined rarity array slot support (e.g. ['SR', 'R'])
-  const combined = drawLineupByRarity(
-    characters,
-    [{ rarity: ['SR', 'R'], count: 2 }],
-    settings.voteWeight,
-    createSeededRng(12),
-  );
-  assert.equal(combined.length, 2);
-  assert.ok(combined.every((ch) => ch.rarity === 'SR' || ch.rarity === 'R'));
+  // Verify shared ['SR', 'R'] slot yields both SR and R across repeated draws
+  const seenLowRarities = new Set();
+  const sampleRng = createSeededRng(2027);
+  for (let i = 0; i < 60; i += 1) {
+    const drawn = drawLineupByRarity(
+      characters,
+      settings.raritySlots,
+      settings.voteWeight,
+      sampleRng,
+    );
+    seenLowRarities.add(drawn[drawn.length - 1].rarity);
+  }
+  assert.deepEqual([...seenLowRarities].sort(), ['R', 'SR']);
 });
 
 test('drawLineupByRarity gracefully handles rarities with fewer or zero characters', () => {

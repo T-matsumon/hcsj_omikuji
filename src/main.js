@@ -231,7 +231,7 @@ async function loadCharacters() {
 }
 
 function initStaticUi() {
-  document.title = `${settings.appTitle} | 新年の開運陣営を占う`;
+  document.title = `${settings.appTitle} | 新年の開運副将を占う`;
   els.appTitle.textContent = settings.appTitle;
   els.appSubtitle.textContent = settings.appSubtitle;
   els.topVisual.innerHTML = omikujiCylinderSvg({ stickOut: false });
