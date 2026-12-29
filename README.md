@@ -35,7 +35,7 @@ python3 -m http.server 4173 --bind 127.0.0.1 # ローカルプレビュー（htt
 - Game8 統合一覧（`https://game8.jp/houchishoujo/208518`）から実データを取得・検証するスクリプトを用意しています:
   ```bash
   npm run fetch:characters                                  # オンライン取得・data/characters.json再生成・検証
-  node scripts/fetch-characters.mjs --html saved_208518.html # 保存済みHTMLから再生成・検証
+  node scripts/fetch-characters.mjs --html saved_208518.html # 保存済みHTML / .webarchive から再生成・検証
   npm run verify:characters                                 # 現在のdata/characters.jsonを検証
   ```
 - 初期状態は動作確認用のサンプル36件です（上記コマンド実行で実データへ差し替わり、既存の `votes` は自動引き継ぎされます）。

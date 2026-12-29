@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import {
@@ -88,6 +89,32 @@ function printReport(report, label = 'data/characters.json') {
   console.log(`総合判定: ${report.ok ? 'PASS' : 'FAIL'}\n`);
 }
 
+function readWebarchiveHtml(filePath) {
+  const pyCode = [
+    'import plistlib, sys',
+    'with open(sys.argv[1], "rb") as f:',
+    '    plist = plistlib.load(f)',
+    'main = plist.get("WebMainResource") or {}',
+    'data = main.get("WebResourceData")',
+    'if not isinstance(data, (bytes, bytearray)):',
+    '    raise SystemExit("WebMainResource.WebResourceData が見つかりませんでした。")',
+    'encoding = main.get("WebResourceTextEncodingName") or "utf-8"',
+    'sys.stdout.buffer.write(data.decode(encoding, errors="replace").encode("utf-8"))',
+  ].join('\n');
+
+  return execFileSync('python3', ['-c', pyCode, filePath], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
+}
+
+async function readLocalHtml(filePath) {
+  if (filePath.toLowerCase().endsWith('.webarchive')) {
+    return readWebarchiveHtml(filePath);
+  }
+  return readFile(filePath, 'utf8');
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
 
@@ -103,11 +130,11 @@ async function main() {
   let sourceSummary = '';
 
   if (args.htmlPath) {
-    console.log(`ローカルHTMLを読み込みます: ${args.htmlPath}`);
-    const html = await readFile(args.htmlPath, 'utf8');
+    console.log(`ローカルファイルを読み込みます: ${args.htmlPath}`);
+    const html = await readLocalHtml(args.htmlPath);
     const parsed = parseUnifiedTable(html, UNIFIED_URL);
     rawEntries = parsed.entries;
-    sourceSummary = `ローカルHTML (${args.htmlPath})`;
+    sourceSummary = `ローカルファイル (${args.htmlPath})`;
     console.log('統合テーブル抽出結果:', parsed.stats);
   } else {
     console.log(`統合一覧ページを取得します: ${UNIFIED_URL}`);
