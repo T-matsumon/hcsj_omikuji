@@ -2,7 +2,7 @@ import {
   cornerOrnamentSvg,
   externalArrowSvg,
   stampSealSvg,
-} from './icons.js?v=20261229d';
+} from './icons.js?v=20261229e';
 
 /**
  * HTMLエスケープ（キャラデータ差し替え時の安全性確保）
@@ -154,9 +154,64 @@ export function renderResultCard(container, result, settings) {
     .join('');
 
   const themeClass = `fortune-banner--${escapeHtml(fortune.theme || 'mid')}`;
+  const isSpecial = fortune.theme === 'special';
+  const artwork = isSpecial ? fortune.artwork : null;
+  const artPrimaryUrl = artwork ? safeImageUrl(artwork.image) : null;
+  const artFallbackUrl = artwork ? safeImageUrl(artwork.fallbackImage) : null;
+  const hasArtwork = Boolean(artPrimaryUrl || artFallbackUrl);
+  const initialArtUrl = artPrimaryUrl || artFallbackUrl;
+  const artworkLinkUrl = artwork ? safeExternalUrl(artwork.url) : '';
+  const initialArtClass = artPrimaryUrl
+    ? 'fortune-special-art-img fortune-special-art-img--crop'
+    : 'fortune-special-art-img fortune-special-art-img--square';
+
+  const fortuneBannerHtml = isSpecial
+    ? `
+      <div class="fortune-banner ${themeClass}${hasArtwork ? ' fortune-banner--with-art' : ''}">
+        ${
+          hasArtwork
+            ? `
+              <a
+                class="fortune-special-art"
+                href="${escapeHtml(artworkLinkUrl)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="${escapeHtml(artwork.name || '［お正月］張角')} のGame8攻略ページを開く"
+              >
+                <img
+                  class="${initialArtClass}"
+                  src="${escapeHtml(initialArtUrl)}"
+                  ${artPrimaryUrl && artFallbackUrl ? `data-fallback-src="${escapeHtml(artFallbackUrl)}"` : ''}
+                  alt="${escapeHtml(artwork.name || '［お正月］張角')}"
+                  loading="eager"
+                  decoding="async"
+                  referrerpolicy="no-referrer"
+                />
+                <span class="fortune-special-art-caption">${escapeHtml(artwork.name || '［お正月］張角')}</span>
+              </a>
+            `
+            : ''
+        }
+        <div class="fortune-special-body">
+          <span class="fortune-rare-badge">${escapeHtml(fortune.badge || '★ 激レア 1% ★')}</span>
+          <p class="fortune-label">${escapeHtml(fortune.label)}</p>
+          ${fortune.quote ? `<p class="fortune-quote">${escapeHtml(fortune.quote)}</p>` : ''}
+          <p class="fortune-message">${escapeHtml(fortune.message)}</p>
+        </div>
+      </div>
+    `
+    : `
+      <div class="fortune-banner ${themeClass}">
+        <span class="fortune-caption">総合運</span>
+        <p class="fortune-label">${escapeHtml(fortune.label)}</p>
+        <p class="fortune-message">${escapeHtml(fortune.message)}</p>
+      </div>
+    `;
+
   const hashtag = settings.hashtag || '#放置占い2027';
   const year = settings.year || 2027;
 
+  container.classList.toggle('result-card--special', isSpecial);
   container.innerHTML = `
     <div class="card-inner">
       <div class="card-corner card-corner--tl" aria-hidden="true">${cornerOrnamentSvg()}</div>
@@ -169,14 +224,10 @@ export function renderResultCard(container, result, settings) {
           <span class="card-kicker">${escapeHtml(year)} 新春吉凶</span>
           <h2 class="card-title">${escapeHtml(settings.appTitle)}</h2>
         </div>
-        <div class="card-seal">${stampSealSvg('開運')}</div>
+        <div class="card-seal">${stampSealSvg(fortune.sealText || '開運')}</div>
       </header>
 
-      <div class="fortune-banner ${themeClass}">
-        <span class="fortune-caption">総合運</span>
-        <p class="fortune-label">${escapeHtml(fortune.label)}</p>
-        <p class="fortune-message">${escapeHtml(fortune.message)}</p>
-      </div>
+      ${fortuneBannerHtml}
 
       <div class="sub-fortunes" style="--sub-fortune-cols: ${subCols};" role="group" aria-label="放置少女運勢">
         ${subFortuneHtml}
@@ -198,6 +249,27 @@ export function renderResultCard(container, result, settings) {
       </footer>
     </div>
   `;
+
+  // 特別アートワークの読み込み失敗時は Game8 スクエアアイコンへ、さらに失敗時は非表示へ切替
+  const specialImg = container.querySelector('img.fortune-special-art-img');
+  if (specialImg) {
+    const specialLink = specialImg.closest('.fortune-special-art');
+    const banner = specialImg.closest('.fortune-banner');
+    specialImg.addEventListener('error', () => {
+      const fallbackSrc = specialImg.dataset.fallbackSrc || '';
+      if (fallbackSrc && !specialImg.dataset.fallbackApplied) {
+        specialImg.dataset.fallbackApplied = '1';
+        specialImg.classList.remove('fortune-special-art-img--crop');
+        specialImg.classList.add('fortune-special-art-img--square');
+        specialImg.src = fallbackSrc;
+        return;
+      }
+      if (specialLink) {
+        specialLink.hidden = true;
+      }
+      banner?.classList.remove('fortune-banner--with-art');
+    });
+  }
 
   // 画像読み込み失敗時（オフライン等）は頭文字フォールバック表示へ安全に切り替える
   container.querySelectorAll('img.char-thumb').forEach((img) => {

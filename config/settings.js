@@ -32,10 +32,24 @@ export const settings = {
     {
       id: 'chokaku_daikichi',
       label: '張角大吉',
-      weight: 2,
-      message: '蒼天已に立つ！奇跡の引きと神運が舞い込む一年。',
+      tweetLabel: '★激レア1%★張角大吉',
+      badge: '★ 激レア 1%・天下大吉 ★',
+      quote: '「だ〜か〜ら！これはだ、大吉じゃ！」',
+      sealText: '大吉',
+      weight: 1,
+      message: '奇跡の引きと神運が舞い込む一年。',
       theme: 'special',
-      symbolWeights: { doubleCircle: 80, circle: 20, triangle: 0 },
+      symbolWeights: { doubleCircle: 100, circle: 0, triangle: 0 },
+      artwork: {
+        name: '［お正月］張角',
+        rarity: 'UR閃',
+        url: 'https://game8.jp/houchishoujo/251369',
+        image:
+          'https://wsrv.nl/?url=https%3A%2F%2Fhouti-wiki.com%2Findex.php%3Fplugin%3Dref%26page%3D%25E5%2589%25AF%25E5%25B0%2586%25E7%2594%25BB%25E5%2583%258F%25E4%25BF%259D%25E7%25AE%25A1%25E5%25BA%25AB%26src%3D%25E5%2589%25AF%25E5%25B0%2586%25E3%2582%25A2%25E3%2583%258F%25E3%2582%2599%25E3%2582%25BF%25E3%2583%25BCUR%E3%83%BB%25E9%2596%258318%25E3%2581%258A%25E6%25AD%25A3%25E6%259C%2588%25E5%25BC%25B5%25E8%25A7%2592.jpg&w=420&output=png',
+        fallbackImage:
+          'https://img.game8.jp/8445069/24fbee3c964631daa0efa0ec454e09e3.png/show',
+        crop: { sx: 0.26, sy: 0.22, sw: 0.48, sh: 0.24 },
+      },
     },
     {
       id: 'daikichi',
@@ -48,7 +62,7 @@ export const settings = {
     {
       id: 'chukichi',
       label: '中吉',
-      weight: 28,
+      weight: 29,
       message: '地道な育成が大きな実りに。仲間の絆が勝利を呼ぶ。',
       theme: 'mid',
       symbolWeights: { doubleCircle: 38, circle: 46, triangle: 16 },

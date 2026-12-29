@@ -154,14 +154,25 @@ export function buildCorsImageCandidates(rawUrl, proxyTemplates = '') {
   };
 
   let isExternalHttp = false;
+  let parsed = null;
   try {
     const baseOrigin = typeof window !== 'undefined' ? window.location?.origin : undefined;
-    const parsed = baseOrigin ? new URL(url, baseOrigin) : new URL(url);
+    parsed = baseOrigin ? new URL(url, baseOrigin) : new URL(url);
     isExternalHttp =
       (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
       (!baseOrigin || parsed.origin !== baseOrigin);
   } catch {
     isExternalHttp = false;
+    parsed = null;
+  }
+
+  // すでに wsrv.nl / images.weserv.nl を経由しているURLは二重プロキシしない
+  if (parsed && (parsed.hostname === 'wsrv.nl' || parsed.hostname === 'images.weserv.nl')) {
+    addCandidate(url);
+    const alt = new URL(parsed.href);
+    alt.hostname = parsed.hostname === 'wsrv.nl' ? 'images.weserv.nl' : 'wsrv.nl';
+    addCandidate(alt.href);
+    return candidates;
   }
 
   const templates = Array.isArray(proxyTemplates)
@@ -473,13 +484,98 @@ function drawThumb(ctx, ch, x, y, size, corsMap, rStyle, isLead) {
   ctx.restore();
 }
 
+async function loadFortuneArtwork(artwork, options = {}) {
+  if (!artwork) {
+    return null;
+  }
+  if (artwork.image) {
+    const primary = await loadSingleCorsImage(artwork.image, options);
+    if (primary) {
+      return {
+        ...primary,
+        crop: artwork.crop || null,
+        name: artwork.name || '',
+      };
+    }
+  }
+  if (artwork.fallbackImage) {
+    const fallback = await loadSingleCorsImage(artwork.fallbackImage, options);
+    if (fallback) {
+      return {
+        ...fallback,
+        crop: null,
+        name: artwork.name || '',
+      };
+    }
+  }
+  return null;
+}
+
+function drawFortuneArtwork(ctx, fortuneArt, x, y, w, h) {
+  ctx.save();
+  drawRoundedRect(ctx, x, y, w, h, 8);
+  ctx.clip();
+
+  ctx.fillStyle = '#3B0B14';
+  ctx.fillRect(x, y, w, h);
+
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  const crop = fortuneArt.crop;
+  if (crop && crop.sw > 0 && crop.sh > 0) {
+    const sx = fortuneArt.width * crop.sx;
+    const sy = fortuneArt.height * crop.sy;
+    const sw = fortuneArt.width * crop.sw;
+    const sh = fortuneArt.height * crop.sh;
+    const scale = Math.max(w / sw, h / sh);
+    const dw = sw * scale;
+    const dh = sh * scale;
+    ctx.drawImage(
+      fortuneArt.source,
+      sx,
+      sy,
+      sw,
+      sh,
+      x + (w - dw) / 2,
+      y + (h - dh) / 2,
+      dw,
+      dh,
+    );
+  } else {
+    const scale = Math.max(w / fortuneArt.width, h / fortuneArt.height);
+    const dw = fortuneArt.width * scale;
+    const dh = fortuneArt.height * scale;
+    ctx.drawImage(fortuneArt.source, x + (w - dw) / 2, y, dw, dh);
+  }
+
+  if (fortuneArt.name) {
+    const ribbonH = 15;
+    ctx.fillStyle = 'rgba(27, 18, 20, 0.84)';
+    ctx.fillRect(x, y + h - ribbonH, w, ribbonH);
+    ctx.fillStyle = '#FFE391';
+    ctx.font = `700 8px ${SANS_STACK}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(fitText(ctx, fortuneArt.name, w - 6), x + w / 2, y + h - ribbonH / 2 + 0.5);
+  }
+  ctx.restore();
+
+  ctx.save();
+  drawRoundedRect(ctx, x, y, w, h, 8);
+  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = '#FFE391';
+  ctx.stroke();
+  ctx.restore();
+}
+
 /**
  * html2canvas 非対応・オフライン環境向けの Canvas 2D 高精細カードレンダラー
  */
 function renderResultCardToCanvas(
   result,
   settings,
-  { backgroundColor = '#1B1214', scale = 2, corsMap = new Map() } = {},
+  { backgroundColor = '#1B1214', scale = 2, corsMap = new Map(), fortuneArt = null } = {},
 ) {
   const width = 390;
   const outerPad = 10;
@@ -490,6 +586,9 @@ function renderResultCardToCanvas(
   const contentX = innerX + innerPadX;
   const contentW = innerW - innerPadX * 2;
 
+  const isSpecial = result.fortune?.theme === 'special';
+  const hasSpecialArt = isSpecial && Boolean(fortuneArt?.source);
+
   const lineup = result.lineup || [];
   const subFortunes = result.subFortunes || [];
   const isOddLineup = lineup.length % 2 === 1;
@@ -497,7 +596,7 @@ function renderResultCardToCanvas(
   const pairRows = Math.ceil(pairItemsCount / 2);
 
   const headerH = 40;
-  const bannerH = 88;
+  const bannerH = isSpecial ? 112 : 88;
   const subH = 48;
   const lineupHeaderH = 24;
   const leadH = isOddLineup ? 44 : 0;
@@ -524,8 +623,8 @@ function renderResultCardToCanvas(
   drawRoundedRect(ctx, 1, 1, width - 2, height - 2, 16);
   ctx.fillStyle = '#1B1214';
   ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = '#C89D3C';
+  ctx.lineWidth = isSpecial ? 2 : 1.5;
+  ctx.strokeStyle = isSpecial ? '#FFE391' : '#C89D3C';
   ctx.stroke();
 
   // 内紙（和紙生成り）
@@ -556,7 +655,7 @@ function renderResultCardToCanvas(
   ctx.font = `800 15px ${SERIF_STACK}`;
   ctx.fillText(fitText(ctx, settings?.appTitle || '2027 放置少女おみくじ', contentW - 60), contentX + 12, y + 15);
 
-  drawStampSeal(ctx, contentX + contentW - 40, y + 1, 30, '開運');
+  drawStampSeal(ctx, contentX + contentW - 40, y + 1, 30, result.fortune?.sealText || '開運');
 
   y += headerH;
   ctx.strokeStyle = '#DECDA5';
@@ -570,29 +669,97 @@ function renderResultCardToCanvas(
   y += 6;
   const theme = FORTUNE_THEMES[result.fortune?.theme] || FORTUNE_THEMES.mid;
   drawRoundedRect(ctx, contentX, y, contentW, bannerH, 8);
-  ctx.fillStyle = theme.bg;
-  ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = theme.border;
-  ctx.stroke();
+  if (isSpecial) {
+    const bgGrad = ctx.createLinearGradient(contentX, y, contentX + contentW, y + bannerH);
+    bgGrad.addColorStop(0, '#680B18');
+    bgGrad.addColorStop(0.5, '#991428');
+    bgGrad.addColorStop(1, '#6E0E1D');
+    ctx.fillStyle = bgGrad;
+    ctx.fill();
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = '#E6C675';
+    ctx.stroke();
 
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'top';
-  ctx.fillStyle = theme.caption;
-  ctx.font = `700 10px ${SANS_STACK}`;
-  ctx.fillText('総合運', width / 2, y + 9);
+    let textX = contentX + 10;
+    let textW = contentW - 20;
+    if (hasSpecialArt) {
+      drawFortuneArtwork(ctx, fortuneArt, contentX + 10, y + 10, 84, 92);
+      textX = contentX + 104;
+      textW = contentW - 114;
+    }
+    const centerX = textX + textW / 2;
 
-  const isSpecial = result.fortune?.theme === 'special';
-  ctx.fillStyle = theme.label;
-  ctx.font = `800 ${isSpecial ? 30 : 33}px ${SERIF_STACK}`;
-  ctx.fillText(String(result.fortune?.label || ''), width / 2, y + 23);
+    const badgeText = String(result.fortune?.badge || '★ 激レア 1%・天下大吉 ★');
+    ctx.font = `800 8.5px ${SANS_STACK}`;
+    const pillW = Math.min(textW, ctx.measureText(badgeText).width + 16);
+    const pillH = 17;
+    const pillX = centerX - pillW / 2;
+    const pillY = y + 11;
+    drawRoundedRect(ctx, pillX, pillY, pillW, pillH, pillH / 2);
+    const pillGrad = ctx.createLinearGradient(pillX, pillY, pillX + pillW, pillY);
+    pillGrad.addColorStop(0, '#F5D374');
+    pillGrad.addColorStop(0.5, '#FFF1B8');
+    pillGrad.addColorStop(1, '#D9AC43');
+    ctx.fillStyle = pillGrad;
+    ctx.fill();
 
-  ctx.fillStyle = theme.msg;
-  ctx.font = `500 11px ${SANS_STACK}`;
-  const msgLines = wrapTextLines(ctx, result.fortune?.message || '', contentW - 22, 2);
-  msgLines.forEach((line, idx) => {
-    ctx.fillText(line, width / 2, y + 61 + idx * 13);
-  });
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#6C0D1B';
+    ctx.fillText(fitText(ctx, badgeText, pillW - 8), centerX, pillY + pillH / 2 + 0.5);
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#FFE391';
+    ctx.font = `800 ${hasSpecialArt ? 27 : 30}px ${SERIF_STACK}`;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetY = 2;
+    ctx.fillText(String(result.fortune?.label || ''), centerX, y + 33);
+    ctx.restore();
+
+    if (result.fortune?.quote) {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = '#FFE9AC';
+      ctx.font = `700 9.5px ${SANS_STACK}`;
+      ctx.fillText(fitText(ctx, result.fortune.quote, textW - 4), centerX, y + 67);
+    }
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#FFF8EC';
+    ctx.font = `500 9.5px ${SANS_STACK}`;
+    const msgY = result.fortune?.quote ? y + 82 : y + 70;
+    const msgLines = wrapTextLines(ctx, result.fortune?.message || '', textW - 6, 2);
+    msgLines.forEach((line, idx) => {
+      ctx.fillText(line, centerX, msgY + idx * 12);
+    });
+  } else {
+    ctx.fillStyle = theme.bg;
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = theme.border;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = theme.caption;
+    ctx.font = `700 10px ${SANS_STACK}`;
+    ctx.fillText('総合運', width / 2, y + 9);
+
+    ctx.fillStyle = theme.label;
+    ctx.font = `800 33px ${SERIF_STACK}`;
+    ctx.fillText(String(result.fortune?.label || ''), width / 2, y + 23);
+
+    ctx.fillStyle = theme.msg;
+    ctx.font = `500 11px ${SANS_STACK}`;
+    const msgLines = wrapTextLines(ctx, result.fortune?.message || '', contentW - 22, 2);
+    msgLines.forEach((line, idx) => {
+      ctx.fillText(line, width / 2, y + 61 + idx * 13);
+    });
+  }
 
   // 2. 放置少女運勢
   y += bannerH + 9;
@@ -826,14 +993,25 @@ export async function exportResultCardImage(element, options = {}) {
 
   await waitForFontsReady(1200);
   const lineup = result.lineup || [];
-  const corsMap = await loadCorsImageDataMap(lineup, {
+  const fetchOptions = {
     proxyTemplates,
     timeoutMs: imageTimeoutMs,
-  });
+  };
+  const specialArtwork =
+    result.fortune?.theme === 'special' ? result.fortune?.artwork || null : null;
+  const [corsMap, fortuneArt] = await Promise.all([
+    loadCorsImageDataMap(lineup, fetchOptions),
+    loadFortuneArtwork(specialArtwork, fetchOptions),
+  ]);
 
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 2 : 2;
   const scale = Math.min(Math.max(dpr, 2), 3);
-  const canvas = renderResultCardToCanvas(result, settings, { backgroundColor, scale, corsMap });
+  const canvas = renderResultCardToCanvas(result, settings, {
+    backgroundColor,
+    scale,
+    corsMap,
+    fortuneArt,
+  });
 
   const dataUrl = canvas.toDataURL('image/png');
   const blob = (await canvasToBlob(canvas)) || dataUrlToBlob(dataUrl);
@@ -843,8 +1021,12 @@ export async function exportResultCardImage(element, options = {}) {
       ? new File([blob], filename, { type: 'image/png' })
       : null;
 
-  const totalImagesCount = lineup.filter((ch) => Boolean(ch?.image)).length;
-  const loadedImagesCount = lineup.filter((ch) => ch?.image && corsMap.has(ch.image)).length;
+  const hasSpecialArtReq = Boolean(specialArtwork?.image || specialArtwork?.fallbackImage);
+  const totalImagesCount =
+    lineup.filter((ch) => Boolean(ch?.image)).length + (hasSpecialArtReq ? 1 : 0);
+  const loadedImagesCount =
+    lineup.filter((ch) => ch?.image && corsMap.has(ch.image)).length +
+    (hasSpecialArtReq && fortuneArt?.source ? 1 : 0);
 
   return {
     dataUrl,

@@ -26,7 +26,7 @@
       href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./src/styles/main.css?v=20261229d" />
+    <link rel="stylesheet" href="./src/styles/main.css?v=20261229e" />
   </head>
   <body>
     <div class="bg-backdrop" aria-hidden="true"></div>
@@ -64,6 +64,7 @@
             </button>
 
             <p class="top-note">結果カードはスクショ・画像保存・Xシェア対応</p>
+            <p class="top-rare-note">★ 約1%で激レア「張角大吉」が出現！</p>
           </div>
         </section>
 
@@ -75,7 +76,7 @@
           aria-live="polite"
           hidden
         >
-          <div class="drawing-inner">
+          <div id="drawing-inner" class="drawing-inner">
             <div class="confetti-layer" aria-hidden="true">
               <span class="flake flake--1"></span>
               <span class="flake flake--2"></span>
@@ -87,7 +88,7 @@
               <span class="flake flake--8"></span>
             </div>
             <div id="drawing-omikuji-visual" class="omikuji-stage omikuji-stage--animating"></div>
-            <p class="drawing-label">開運を占っています...</p>
+            <p id="drawing-label" class="drawing-label">開運を占っています...</p>
           </div>
         </section>
 
@@ -170,6 +171,6 @@
       <button id="toast-action-btn" type="button" class="toast-action" hidden>画像を表示</button>
     </div>
 
-    <script type="module" src="./src/main.js?v=20261229d"></script>
+    <script type="module" src="./src/main.js?v=20261229e"></script>
   </body>
 </html>

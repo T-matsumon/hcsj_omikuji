@@ -165,3 +165,28 @@ test('drawOmikuji returns fortune, 4 subFortunes with valid symbols, and 11 line
   }
   assert.equal(result.lineup.length, 11);
 });
+
+test('chokaku_daikichi has exact 1% probability, guaranteed all ◎, and ［お正月］張角 artwork', async () => {
+  const totalWeight = settings.fortunes.reduce((sum, f) => sum + f.weight, 0);
+  const chokaku = settings.fortunes.find((f) => f.id === 'chokaku_daikichi');
+  assert.ok(chokaku);
+  assert.equal(chokaku.weight / totalWeight, 0.01);
+  assert.equal(chokaku.artwork?.url, 'https://game8.jp/houchishoujo/251369');
+
+  const raw = await readFile(
+    new URL('../data/characters.json', import.meta.url),
+    'utf8',
+  );
+  const characters = JSON.parse(raw);
+  const result = drawOmikuji(characters, settings, () => 0);
+
+  assert.equal(result.fortune.id, 'chokaku_daikichi');
+  assert.equal(result.fortune.label, '張角大吉');
+  assert.equal(result.fortune.theme, 'special');
+  assert.equal(result.subFortunes.length, 4);
+  for (const sf of result.subFortunes) {
+    assert.equal(sf.symbolId, 'doubleCircle');
+    assert.equal(sf.symbol, '◎');
+  }
+  assert.equal(result.lineup.length, 11);
+});

@@ -230,6 +230,14 @@ body {
   letter-spacing: 0.03em;
 }
 
+.top-rare-note {
+  margin: 6px 0 0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #9e6b12;
+  letter-spacing: 0.04em;
+}
+
 /* ==========================================================================
    共通ボタン
    ========================================================================== */
@@ -409,6 +417,21 @@ body {
 .flake--7 { left: 74%; top: 26%; background-color: var(--gold-bright); animation-delay: 0.34s; }
 .flake--8 { left: 56%; top: 18%; background-color: #d93b46; animation-delay: 0.42s; }
 
+.drawing-inner--special {
+  background: radial-gradient(circle at 50% 42%, rgba(255, 227, 145, 0.24) 0%, rgba(200, 157, 60, 0.08) 40%, rgba(20, 14, 15, 0) 70%);
+  border-radius: 18px;
+}
+
+.drawing-inner--special .drawing-label {
+  color: #ffe391;
+  text-shadow: 0 0 12px rgba(255, 211, 102, 0.65);
+}
+
+.drawing-inner--special .flake {
+  background-color: #ffe391;
+  box-shadow: 0 0 8px rgba(255, 227, 145, 0.85);
+}
+
 @keyframes omikuji-shake {
   0%   { transform: rotate(0deg) translateY(0); }
   12%  { transform: rotate(-10deg) translateY(-4px); }
@@ -461,6 +484,28 @@ body {
   border-radius: var(--radius-card);
   border: 1.5px solid var(--gold-main);
   box-shadow: 0 18px 42px rgba(0, 0, 0, 0.52);
+}
+
+.result-card--special {
+  border-width: 2px;
+  border-color: #ffe391;
+  box-shadow:
+    0 0 28px rgba(255, 211, 102, 0.34),
+    0 18px 42px rgba(0, 0, 0, 0.58);
+  animation: special-card-glow 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes special-card-glow {
+  0% {
+    box-shadow:
+      0 0 22px rgba(255, 211, 102, 0.28),
+      0 18px 42px rgba(0, 0, 0, 0.58);
+  }
+  100% {
+    box-shadow:
+      0 0 36px rgba(255, 227, 145, 0.52),
+      0 18px 42px rgba(0, 0, 0, 0.58);
+  }
 }
 
 .card-inner {
@@ -532,9 +577,98 @@ body {
 }
 
 .fortune-banner--special {
-  background-color: #7e1120;
-  border-color: var(--gold-bright);
+  background: linear-gradient(135deg, #680b18 0%, #991428 50%, #6e0e1d 100%);
+  border: 1.8px solid var(--gold-bright);
   color: #fff8e8;
+}
+
+.fortune-banner--with-art {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  text-align: center;
+}
+
+.fortune-special-art {
+  position: relative;
+  display: block;
+  width: 84px;
+  height: 92px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1.8px solid #ffe391;
+  background-color: #3b0b14;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fortune-special-art-img--crop {
+  position: absolute;
+  max-width: none;
+  width: 208.33%;
+  height: auto;
+  left: -54.17%;
+  top: -90.6%;
+  display: block;
+}
+
+.fortune-special-art-img--square {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.fortune-special-art-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 2px 3px;
+  font-size: 0.5rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #ffe391;
+  background-color: rgba(27, 18, 20, 0.84);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fortune-special-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.fortune-rare-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f5d374, #fff1b8, #d9ac43);
+  color: #6c0d1b;
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.fortune-quote {
+  margin: 1px 0 0;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #ffe9ac;
+  line-height: 1.3;
 }
 
 .fortune-banner--high {
@@ -583,6 +717,12 @@ body {
   font-size: 1.9rem;
   letter-spacing: 0.1em;
   color: #ffe391;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.fortune-banner--with-art .fortune-label {
+  font-size: 1.72rem;
+  margin: 1px 0 0;
 }
 
 .fortune-banner--mid .fortune-label {
@@ -607,6 +747,11 @@ body {
 
 .fortune-banner--special .fortune-message {
   color: #fff6e5;
+}
+
+.fortune-banner--with-art .fortune-message {
+  font-size: 0.65rem;
+  line-height: 1.3;
 }
 
 /* 2. 放置少女運勢（記号表記グリッド） */
@@ -1141,6 +1286,20 @@ body {
     padding-left: 8px;
     padding-right: 8px;
   }
+
+  .fortune-special-art {
+    width: 72px;
+    height: 79px;
+  }
+
+  .fortune-banner--with-art .fortune-label {
+    font-size: 1.48rem;
+  }
+
+  .fortune-rare-badge {
+    font-size: 0.5rem;
+    padding: 2px 6px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1148,7 +1307,8 @@ body {
   .omikuji-stage--animating .omikuji-stick,
   .drawing-label,
   .flake,
-  .screen--result {
+  .screen--result,
+  .result-card--special {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

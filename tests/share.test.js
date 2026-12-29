@@ -157,3 +157,28 @@ test('encodeResultParam and decodeResultParam roundtrip real dataset results acc
   assert.equal(decodeResultParam('v1.zz.0000.abc', characters, settings), null);
   assert.equal(decodeResultParam('v1.0.0000.notexists', characters, settings), null);
 });
+
+test('chokaku_daikichi tweet uses special tweetLabel and share URL restores special artwork', async () => {
+  const raw = await readFile(new URL('../data/characters.json', import.meta.url), 'utf8');
+  const characters = JSON.parse(raw);
+  const result = drawOmikuji(characters, settings, () => 0);
+
+  assert.equal(result.fortune.id, 'chokaku_daikichi');
+  const shareUrl = buildResultShareUrl('https://t-matsumon.github.io/hcsj_omikuji/', result, settings);
+  assert.ok(shareUrl.startsWith('https://t-matsumon.github.io/hcsj_omikuji/?r=v1.0.0000.'));
+
+  const text = buildTweetText(result, { ...settings, appUrl: shareUrl });
+  const lines = text.split('\n');
+  assert.equal(lines[0], '【2027放置少女おみくじ】★激レア1%★張角大吉！');
+  assert.equal(lines[1], '願い返し◎ 同盟◎ ガチャ◎ 育成◎');
+  assert.equal(lines.at(-2), '#放置占い2027');
+  assert.equal(lines.at(-1), shareUrl);
+  assert.ok(countXWeight(text) <= 280);
+
+  const param = new URL(shareUrl).searchParams.get('r');
+  const decoded = decodeResultParam(param, characters, settings);
+  assert.ok(decoded);
+  assert.equal(decoded.fortune.id, 'chokaku_daikichi');
+  assert.equal(decoded.fortune.theme, 'special');
+  assert.equal(decoded.fortune.artwork?.url, 'https://game8.jp/houchishoujo/251369');
+});

@@ -1,5 +1,5 @@
-import { settings } from '../config/settings.js?v=20261229d';
-import { drawOmikuji } from './logic/lottery.js?v=20261229d';
+import { settings } from '../config/settings.js?v=20261229e';
+import { drawOmikuji } from './logic/lottery.js?v=20261229e';
 import {
   buildResultShareUrl,
   buildTweetText,
@@ -7,20 +7,20 @@ import {
   decodeResultParam,
   encodeResultParam,
   resolveAppUrl,
-} from './logic/share.js?v=20261229d';
+} from './logic/share.js?v=20261229e';
 import {
   canShareImageFile,
   detectEnvironment,
   exportResultCardImage,
   triggerDownload,
-} from './logic/imageExport.js?v=20261229d';
+} from './logic/imageExport.js?v=20261229e';
 import {
   downloadIconSvg,
   omikujiCylinderSvg,
   retryIconSvg,
   xLogoSvg,
-} from './ui/icons.js?v=20261229d';
-import { renderResultCard } from './ui/render.js?v=20261229d';
+} from './ui/icons.js?v=20261229e';
+import { renderResultCard } from './ui/render.js?v=20261229e';
 
 const els = {
   statusScreen: document.getElementById('status-screen'),
@@ -28,6 +28,8 @@ const els = {
   reloadBtn: document.getElementById('reload-btn'),
   topScreen: document.getElementById('top-screen'),
   drawingScreen: document.getElementById('drawing-screen'),
+  drawingInner: document.getElementById('drawing-inner'),
+  drawingLabel: document.getElementById('drawing-label'),
   resultScreen: document.getElementById('result-screen'),
   sharedBanner: document.getElementById('shared-banner'),
   appTitle: document.getElementById('app-title'),
@@ -207,17 +209,30 @@ async function runDrawSequence() {
   els.retryBtn.disabled = true;
   closeImageModal();
 
+  // 先に抽選して激レア時は演出を金色の特別仕様に切り替える
+  const result = drawOmikuji(state.characters, settings);
+  const isSpecial = result.fortune?.theme === 'special';
+  els.drawingInner?.classList.toggle('drawing-inner--special', isSpecial);
+  if (els.drawingLabel) {
+    els.drawingLabel.textContent = isSpecial
+      ? '……おや？ 激レアの気配が……！'
+      : '開運を占っています...';
+  }
+
   // 演出アニメーションを再トリガーするためSVGを再挿入
   els.drawingVisual.innerHTML = omikujiCylinderSvg({ stickOut: false });
   showScreen('drawing');
   window.scrollTo({ top: 0, behavior: 'auto' });
 
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const waitMs = reducedMotion ? 120 : settings.animationDurationMs;
+  const waitMs = reducedMotion
+    ? 120
+    : isSpecial
+      ? settings.animationDurationMs + 350
+      : settings.animationDurationMs;
 
   await new Promise((resolve) => setTimeout(resolve, waitMs));
 
-  const result = drawOmikuji(state.characters, settings);
   updateResultView(result, { isShared: false, syncUrl: true });
   showScreen('result');
 

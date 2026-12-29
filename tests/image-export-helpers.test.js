@@ -131,3 +131,18 @@ test('dataUrlToBlob converts valid base64 PNG data URL and rejects invalid strin
   assert.equal(dataUrlToBlob('data:image/png,not-base64'), null);
   assert.equal(dataUrlToBlob('data:image/png;base64,%%%invalid%%%'), null);
 });
+
+test('buildCorsImageCandidates does not double-proxy wsrv.nl or images.weserv.nl URLs', () => {
+  const wsrvUrl = 'https://wsrv.nl/?url=https%3A%2F%2Fhouti-wiki.com%2Ftest.jpg&w=420&output=png';
+  const expectedAlt =
+    'https://images.weserv.nl/?url=https%3A%2F%2Fhouti-wiki.com%2Ftest.jpg&w=420&output=png';
+
+  assert.deepEqual(
+    buildCorsImageCandidates(wsrvUrl, settings.exportImage.corsImageProxies),
+    [wsrvUrl, expectedAlt],
+  );
+  assert.deepEqual(
+    buildCorsImageCandidates(expectedAlt, settings.exportImage.corsImageProxies),
+    [expectedAlt, wsrvUrl],
+  );
+});

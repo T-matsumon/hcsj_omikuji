@@ -112,7 +112,8 @@ export function buildTweetText(result, settings, fallbackHref) {
   const hashtag = settings?.hashtag ?? '#放置占い2027';
   const appUrl = resolveAppUrl(settings?.appUrl, fallbackHref);
 
-  const line1 = `${headerPrefix}${result.fortune.label}！`;
+  const fortuneTitle = result.fortune?.tweetLabel || result.fortune?.label || '';
+  const line1 = `${headerPrefix}${fortuneTitle}！`;
   const line2 = (result.subFortunes || [])
     .map((item) => `${item.shortLabel || item.label}${item.symbol}`)
     .join(' ');

@@ -48,6 +48,6 @@ python3 -m http.server 4173 --bind 127.0.0.1 # ローカルプレビュー（htt
 - `hashtag`: ポスト末尾のハッシュタグ（初期値 `'#放置占い2027'`）
 - `raritySlots`: レアリティごとの表示順・排出人数（初期値: EX 1 / MR 4 / UR閃 2 / UR 2 / SSR 1 / SR・R共有 1、計11人）
 - `exportImage.corsImageProxy`: PNG保存時に外部画像をCORS安全に取得するプロキシURLテンプレート（初期値: `wsrv.nl`）
-- `fortunes`: 総合運の種類・重み・一言メッセージ（「張角大吉」を外したい場合は `weight: 0` に変更）
+- `fortunes`: 総合運の種類・重み・一言メッセージ（初期値で **1%激レア「張角大吉」**［`［お正月］張角` イラスト付き・オール◎・`大吉`朱印］を収録。外したい場合は `weight: 0` に変更）
 - `subFortunes`: 放置少女運勢の項目名・数（カード表示は `label`、Xポスト文は `shortLabel` に自動反映）
 - `voteWeight`: 対数重み付けの係数・オフセット（`logOffset: 10`, `coefficient: 1`）
