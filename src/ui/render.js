@@ -2,7 +2,7 @@ import {
   cornerOrnamentSvg,
   externalArrowSvg,
   stampSealSvg,
-} from './icons.js?v=20261229e';
+} from './icons.js?v=20261231a';
 
 /**
  * HTMLエスケープ（キャラデータ差し替え時の安全性確保）

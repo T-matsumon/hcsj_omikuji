@@ -21,6 +21,8 @@ export const settings = {
   appUrl: '',
   hashtag: '#放置占い2027',
   tweetHeaderPrefix: '【2027放置少女おみくじ】',
+  // 引用ポストする元ポストURL（空文字 '' の場合は引用なし）
+  quoteTweetUrl: 'https://x.com/matsumon_houchi/status/2138651650936193372',
 
   // === 演出時間（ミリ秒） ===
   animationDurationMs: 1300,

@@ -1,5 +1,5 @@
-import { settings } from '../config/settings.js?v=20261229e';
-import { drawOmikuji } from './logic/lottery.js?v=20261229e';
+import { settings } from '../config/settings.js?v=20261231a';
+import { drawOmikuji } from './logic/lottery.js?v=20261231a';
 import {
   buildResultShareUrl,
   buildTweetText,
@@ -7,20 +7,20 @@ import {
   decodeResultParam,
   encodeResultParam,
   resolveAppUrl,
-} from './logic/share.js?v=20261229e';
+} from './logic/share.js?v=20261231a';
 import {
   canShareImageFile,
   detectEnvironment,
   exportResultCardImage,
   triggerDownload,
-} from './logic/imageExport.js?v=20261229e';
+} from './logic/imageExport.js?v=20261231a';
 import {
   downloadIconSvg,
   omikujiCylinderSvg,
   retryIconSvg,
   xLogoSvg,
-} from './ui/icons.js?v=20261229e';
-import { renderResultCard } from './ui/render.js?v=20261229e';
+} from './ui/icons.js?v=20261231a';
+import { renderResultCard } from './ui/render.js?v=20261231a';
 
 const els = {
   statusScreen: document.getElementById('status-screen'),

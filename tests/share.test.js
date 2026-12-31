@@ -10,8 +10,11 @@ import {
   countXWeight,
   decodeResultParam,
   encodeResultParam,
+  normalizeQuoteTweetUrl,
   resolveAppUrl,
 } from '../src/logic/share.js';
+
+const QUOTE_URL = 'https://x.com/matsumon_houchi/status/2138651650936193372';
 
 function makeSampleResult(names, fortuneLabel = '大吉') {
   return {
@@ -50,7 +53,26 @@ test('resolveAppUrl prefers configured URL and falls back when empty', () => {
   assert.equal(resolveAppUrl('   ', 'https://fallback.jp/'), 'https://fallback.jp/');
 });
 
-test('buildTweetText includes exact format and all 11 names when within 280 weight', () => {
+test('normalizeQuoteTweetUrl canonicalizes X/Twitter status URLs and strips query params', () => {
+  assert.equal(
+    normalizeQuoteTweetUrl('https://x.com/matsumon_houchi/status/2138651650936193372?M5=OamV_EUWGrNKVmLjg9Q&s=46'),
+    QUOTE_URL,
+  );
+  assert.equal(
+    normalizeQuoteTweetUrl('https://twitter.com/matsumon_houchi/status/2138651650936193372?s=20'),
+    QUOTE_URL,
+  );
+  assert.equal(
+    normalizeQuoteTweetUrl('https://mobile.twitter.com/matsumon_houchi/status/2138651650936193372/photo/1'),
+    QUOTE_URL,
+  );
+  assert.equal(normalizeQuoteTweetUrl(''), '');
+  assert.equal(normalizeQuoteTweetUrl('   '), '');
+  assert.equal(normalizeQuoteTweetUrl('not-a-url'), '');
+  assert.equal(normalizeQuoteTweetUrl('javascript:alert(1)'), '');
+});
+
+test('buildTweetText includes exact format, quote URL, and all 11 names when within 280 weight', () => {
   const names = [
     'マーリン',
     '呂布',
@@ -69,17 +91,27 @@ test('buildTweetText includes exact format and all 11 names when within 280 weig
   const text = buildTweetText(result, testSettings);
 
   const lines = text.split('\n');
-  assert.equal(lines.length, 5);
+  assert.equal(lines.length, 6);
   assert.equal(lines[0], '【2027放置少女おみくじ】大吉！');
   assert.equal(lines[1], '願い返し◎ 同盟〇 ガチャ◎ 育成〇');
   assert.equal(lines[2], `開運副将：${names.join('・')}`);
   assert.equal(lines[3], '#放置占い2027');
   assert.equal(lines[4], 'https://example.com/');
+  assert.equal(lines[5], QUOTE_URL);
   assert.ok(countXWeight(text) <= 280);
 
   const intentUrl = buildXIntentUrl(text);
   assert.ok(intentUrl.startsWith('https://twitter.com/intent/tweet?text='));
   assert.equal(decodeURIComponent(intentUrl.slice('https://twitter.com/intent/tweet?text='.length)), text);
+});
+
+test('buildTweetText omits quote line when quoteTweetUrl is empty', () => {
+  const result = makeSampleResult(['マーリン', '呂布'], '大吉');
+  const text = buildTweetText(result, { ...settings, appUrl: 'https://example.com/', quoteTweetUrl: '' });
+  const lines = text.split('\n');
+  assert.equal(lines.length, 5);
+  assert.equal(lines[3], '#放置占い2027');
+  assert.equal(lines[4], 'https://example.com/');
 });
 
 test('buildTweetText auto-truncates long 11-name lineup to maximum fit within 280 weight', () => {
@@ -92,8 +124,9 @@ test('buildTweetText auto-truncates long 11-name lineup to maximum fit within 28
   assert.ok(weight <= 280, `Expected weight <= 280, got ${weight}`);
 
   const lines = text.split('\n');
-  assert.equal(lines.at(-2), '#放置占い2027');
-  assert.equal(lines.at(-1), 'https://example.com/');
+  assert.equal(lines.at(-3), '#放置占い2027');
+  assert.equal(lines.at(-2), 'https://example.com/');
+  assert.equal(lines.at(-1), QUOTE_URL);
   assert.match(lines[2], /…ほか\d+名 続きはリンクで$/);
 
   // Verify the chosen count k is strictly maximal (k+1 would exceed 280)
@@ -105,7 +138,7 @@ test('buildTweetText auto-truncates long 11-name lineup to maximum fit within 28
   const nextCandidateLine3 = `開運副将：${longNames.slice(0, kept + 1).join('・')}${
     kept + 1 === longNames.length ? '' : `…ほか${longNames.length - (kept + 1)}名 続きはリンクで`
   }`;
-  const nextCandidate = [lines[0], lines[1], nextCandidateLine3, lines[3], lines[4]].join('\n');
+  const nextCandidate = [lines[0], lines[1], nextCandidateLine3, ...lines.slice(3)].join('\n');
   assert.ok(
     countXWeight(nextCandidate) > 280,
     `Expected k+1 (${kept + 1}) to exceed 280, but got ${countXWeight(nextCandidate)}`,
@@ -121,8 +154,9 @@ test('buildTweetText handles a 150-character URL as 23 weight and preserves foot
 
   assert.ok(countXWeight(text) <= 280);
   const lines = text.split('\n');
-  assert.equal(lines.at(-2), '#放置占い2027');
-  assert.equal(lines.at(-1), longUrl);
+  assert.equal(lines.at(-3), '#放置占い2027');
+  assert.equal(lines.at(-2), longUrl);
+  assert.equal(lines.at(-1), QUOTE_URL);
 });
 
 test('encodeResultParam and decodeResultParam roundtrip real dataset results accurately', async () => {
@@ -150,7 +184,8 @@ test('encodeResultParam and decodeResultParam roundtrip real dataset results acc
   assert.ok(shareUrl.startsWith('https://t-matsumon.github.io/hcsj_omikuji/?r=v1.'));
   const tweetText = buildTweetText(result, { ...settings, appUrl: shareUrl });
   assert.ok(countXWeight(tweetText) <= 280);
-  assert.equal(tweetText.split('\n').at(-1), shareUrl);
+  assert.equal(tweetText.split('\n').at(-2), shareUrl);
+  assert.equal(tweetText.split('\n').at(-1), QUOTE_URL);
 
   assert.equal(decodeResultParam('', characters, settings), null);
   assert.equal(decodeResultParam('invalid-data', characters, settings), null);
@@ -171,8 +206,9 @@ test('chokaku_daikichi tweet uses special tweetLabel and share URL restores spec
   const lines = text.split('\n');
   assert.equal(lines[0], '【2027放置少女おみくじ】★激レア1%★張角大吉！');
   assert.equal(lines[1], '願い返し◎ 同盟◎ ガチャ◎ 育成◎');
-  assert.equal(lines.at(-2), '#放置占い2027');
-  assert.equal(lines.at(-1), shareUrl);
+  assert.equal(lines.at(-3), '#放置占い2027');
+  assert.equal(lines.at(-2), shareUrl);
+  assert.equal(lines.at(-1), QUOTE_URL);
   assert.ok(countXWeight(text) <= 280);
 
   const param = new URL(shareUrl).searchParams.get('r');

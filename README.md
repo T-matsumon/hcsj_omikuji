@@ -46,6 +46,7 @@ python3 -m http.server 4173 --bind 127.0.0.1 # ローカルプレビュー（htt
 ### 2. 配分・URL・運勢項目・重み設定: `config/settings.js`
 - `appUrl`: 公開先URL（初期値 `''` のときは実行時のクリーンURL `origin + pathname` を自動使用）
 - `hashtag`: ポスト末尾のハッシュタグ（初期値 `'#放置占い2027'`）
+- `quoteTweetUrl`: Xポスト末尾に付与して引用ポスト化する元ポストURL（空文字 `''` で無効化）
 - `raritySlots`: レアリティごとの表示順・排出人数（初期値: EX 1 / MR 4 / UR閃 2 / UR 2 / SSR 1 / SR・R共有 1、計11人）
 - `exportImage.corsImageProxy`: PNG保存時に外部画像をCORS安全に取得するプロキシURLテンプレート（初期値: `wsrv.nl`）
 - `fortunes`: 総合運の種類・重み・一言メッセージ（初期値で **1%激レア「張角大吉」**［`［お正月］張角` イラスト付き・オール◎・`大吉`朱印］を収録。外したい場合は `weight: 0` に変更）

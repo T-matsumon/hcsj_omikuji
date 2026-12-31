@@ -96,7 +96,33 @@ export function resolveAppUrl(configuredUrl, fallbackHref) {
 }
 
 /**
- * ポスト本文を生成する。必ず末尾2行（ハッシュタグ・アプリURL）を含め、
+ * 引用ポスト用URLを正規化する（X/Twitterのstatus URLはクエリを除去し https://x.com/<user>/status/<id> へ統一）。
+ * 無効なURLや空文字の場合は空文字 '' を返す。
+ */
+export function normalizeQuoteTweetUrl(rawUrl) {
+  const trimmed = typeof rawUrl === 'string' ? rawUrl.trim() : '';
+  if (!trimmed) {
+    return '';
+  }
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return '';
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    return '';
+  }
+  const hostMatch = /^(?:www\.|mobile\.)?(?:x|twitter)\.com$/i.test(parsed.hostname);
+  const pathMatch = hostMatch ? parsed.pathname.match(/^\/([^/]+)\/status\/(\d+)/) : null;
+  if (pathMatch) {
+    return `https://x.com/${pathMatch[1]}/status/${pathMatch[2]}`;
+  }
+  return parsed.href;
+}
+
+/**
+ * ポスト本文を生成する。末尾行（ハッシュタグ・アプリURL・任意の引用ポストURL）を必ず含め、
  * Xのウェイト上限（デフォルト280）を絶対に超えないように制御する。
  */
 export function buildTweetText(result, settings, fallbackHref) {
@@ -111,13 +137,14 @@ export function buildTweetText(result, settings, fallbackHref) {
   const headerPrefix = settings?.tweetHeaderPrefix ?? '【2027放置少女おみくじ】';
   const hashtag = settings?.hashtag ?? '#放置占い2027';
   const appUrl = resolveAppUrl(settings?.appUrl, fallbackHref);
+  const quoteTweetUrl = normalizeQuoteTweetUrl(settings?.quoteTweetUrl);
 
   const fortuneTitle = result.fortune?.tweetLabel || result.fortune?.label || '';
   const line1 = `${headerPrefix}${fortuneTitle}！`;
   const line2 = (result.subFortunes || [])
     .map((item) => `${item.shortLabel || item.label}${item.symbol}`)
     .join(' ');
-  const footerLines = [hashtag, appUrl];
+  const footerLines = quoteTweetUrl ? [hashtag, appUrl, quoteTweetUrl] : [hashtag, appUrl];
 
   const names = (result.lineup || []).map((ch) => String(ch.name || '').trim()).filter(Boolean);
   const compose = (l1, l2, l3) => [l1, l2, l3, ...footerLines].join('\n');
